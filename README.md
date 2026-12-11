@@ -68,4 +68,4 @@ The frontend check runs Biome's lint, formatting, and import organization checks
 
 GitHub Actions runs Ruff and Biome in parallel on every push and pull request. The CI jobs check the full project rather than only staged files.
 
-Add test jobs alongside the features they cover. Fast tests should run on pull requests and pushes to the default branch. Longer end-to-end checks and checks against real external services can run on a schedule or manually.
+Backend tests run on pull requests and pushes to the default branch. Run them locally with `uv run --locked python -m pytest` after setting `UV_PROJECT_ENVIRONMENT` as above. The tests generate synthetic `.xls` files. Add new tests alongside the features they cover; longer end-to-end checks and checks against real external services can run on a schedule or manually.
