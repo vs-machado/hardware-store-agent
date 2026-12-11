@@ -2,8 +2,11 @@
 
 from io import BytesIO
 
+import psycopg
+import pytest
 import xlwt
 from fastapi.testclient import TestClient
+from sqlalchemy.exc import OperationalError, ProgrammingError
 
 from backend.ingestion import preview
 from backend.main import app
@@ -53,5 +56,38 @@ def test_route_rejects_invalid_or_oversize_uploads(monkeypatch):
         assert client.post(URL, json={}).status_code == 415
         response = client.post(URL, content=b"Not an XLS", headers=XLS_HEADERS)
         assert response.status_code == 422
+        assert response.json() == {"detail": "The .xls workbook could not be read."}
         monkeypatch.setattr(inventory, "MAX_FILE_BYTES", 3)
         assert client.post(URL, content=b"over", headers=XLS_HEADERS).status_code == 413
+
+
+@pytest.mark.parametrize(
+    ("error", "status_code"),
+    [
+        (
+            OperationalError(
+                None, None, psycopg.OperationalError("connection refused")
+            ),
+            503,
+        ),
+        (
+            ProgrammingError(
+                None, None, psycopg.errors.UndefinedTable("missing table")
+            ),
+            500,
+        ),
+    ],
+)
+def test_route_distinguishes_unavailable_catalog_from_query_errors(
+    monkeypatch, error, status_code
+):
+    def fail_preview(_contents):
+        raise error
+
+    monkeypatch.setattr(inventory, "preview_workbook", fail_preview)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        response = client.post(URL, content=b"workbook", headers=XLS_HEADERS)
+
+    assert response.status_code == status_code
+    if status_code == 503:
+        assert response.json() == {"detail": "The service is temporarily unavailable."}
