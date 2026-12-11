@@ -42,6 +42,17 @@ npm --prefix frontend ci
 
 The resolved dependency versions are recorded in `uv.lock` and `frontend/package-lock.json`. The backend uses LlamaIndex Core and the `PGVectorStore` integration. The embedding and generation models have not yet been selected. The `pgvector` Python package does not install the extension on the PostgreSQL server.
 
+## Validate an inventory export
+
+Place the local export in `data/imports/`, which is ignored by Git. Run this command from the project root after installing the Python dependencies:
+
+```sh
+export UV_PROJECT_ENVIRONMENT=.worktools/venv
+uv run --locked python -m backend.inventory_import data/imports/balanco.xls
+```
+
+The command validates a single-sheet, single-store `.xls` and prints row counts without writing to the catalog. The fields retained are `procod` (internal code), `prodes` (original description), `prouni` (optional unit), `propdv` (sale price), and `qtde` (quantity). `loja` guards against mixing store exports. A GTIN source has not been confirmed. Zero and negative quantities are retained as unavailable; blank quantities are rejected. Confirm that the export is complete and `procod` is stable across exports before applying a snapshot.
+
 ## Lint and format
 
 After installing the Python and frontend dependencies, enable the Git hook once per clone:
