@@ -1,6 +1,9 @@
 **
 !pyproject.toml
 !uv.lock
+!backend/
+backend/**
+!backend/db.py
 !alembic.ini
 !migrations/
 migrations/**
