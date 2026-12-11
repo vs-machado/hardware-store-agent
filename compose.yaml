@@ -21,6 +21,11 @@ services:
     build:
       context: .
       target: backend
+    environment:
+      PGHOST: db
+      PGDATABASE: hardware_store
+      PGUSER: hardware_store
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
   frontend:
     profiles: [tools]

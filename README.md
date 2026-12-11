@@ -8,9 +8,13 @@ Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` before running Compose
 cp .env.example .env
 # Set POSTGRES_PASSWORD in .env, then:
 docker compose up -d --wait db
+docker compose build backend
+docker compose run --rm backend alembic upgrade head
 ```
 
-PostgreSQL 16 uses a named volume and has no port published on the host. Other Compose services can connect to `db:5432`. The image includes pgvector; the first Alembic migration should enable `vector` before creating anything that depends on it. `docker compose down` stops the stack and keeps the data.
+PostgreSQL 16 uses a named volume and has no port published on the host. Other Compose services can connect to `db:5432`. The first Alembic migration enables `vector` in the application database. A downgrade leaves the extension in place because it may have been installed before Alembic. `docker compose down` stops the stack and keeps the data.
+
+To see which migration is applied, run `docker compose run --rm backend alembic current`.
 
 The Python and Node images install dependencies from their lockfiles. The `backend` and `frontend` services are currently for one-off checks; the API, web interface, and worker do not have entry points yet.
 

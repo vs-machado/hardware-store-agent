@@ -1,6 +1,14 @@
 **
 !pyproject.toml
 !uv.lock
+!alembic.ini
+!migrations/
+migrations/**
+!migrations/env.py
+!migrations/script.py.mako
+!migrations/versions/
+migrations/versions/**
+!migrations/versions/*.py
 !biome.json
 !frontend/
 frontend/**
