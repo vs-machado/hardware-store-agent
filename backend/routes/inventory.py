@@ -1,10 +1,9 @@
 """Expose the development-only inventory preview endpoint."""
 
 from fastapi import APIRouter, HTTPException, Request
-from sqlalchemy.exc import SQLAlchemyError
 from starlette.concurrency import run_in_threadpool
 
-from backend.ingestion.inventory_xls import MAX_FILE_BYTES, InventoryImportError
+from backend.ingestion.inventory_xls import MAX_FILE_BYTES
 from backend.ingestion.preview import preview_workbook
 from backend.schemas.inventory import ImportCounts
 
@@ -35,9 +34,4 @@ async def preview_inventory(request: Request) -> ImportCounts:
             raise HTTPException(413, "The workbook exceeds 10 MiB.")
         contents.extend(chunk)
 
-    try:
-        return await run_in_threadpool(preview_workbook, bytes(contents))
-    except InventoryImportError as exc:
-        raise HTTPException(422, str(exc)) from exc
-    except SQLAlchemyError as exc:
-        raise HTTPException(503, "The catalog is temporarily unavailable.") from exc
+    return await run_in_threadpool(preview_workbook, bytes(contents))
