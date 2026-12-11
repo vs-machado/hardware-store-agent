@@ -3,7 +3,13 @@
 !uv.lock
 !backend/
 backend/**
-!backend/db.py
+!backend/*.py
+!backend/ingestion/
+!backend/ingestion/*.py
+!backend/models/
+!backend/models/*.py
+!backend/schemas/
+!backend/schemas/*.py
 !alembic.ini
 !migrations/
 migrations/**

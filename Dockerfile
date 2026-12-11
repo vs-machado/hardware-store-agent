@@ -14,7 +14,7 @@ RUN uv sync --locked --no-dev --no-cache --python /usr/local/bin/python
 
 FROM python-base AS backend
 COPY --from=python-deps /opt/venv /opt/venv
-COPY backend/db.py ./backend/db.py
+COPY backend/ ./backend/
 COPY alembic.ini ./
 COPY migrations/ ./migrations/
 USER nobody
