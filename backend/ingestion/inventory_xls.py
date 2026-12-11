@@ -123,6 +123,11 @@ def read_inventory_xls(path: Path) -> list[InventoryRow]:
         raise InventoryImportError("The input must be an .xls file.")
     with path.open("rb") as source:
         contents = source.read(MAX_FILE_BYTES + 1)
+    return parse_inventory_xls(contents)
+
+
+def parse_inventory_xls(contents: bytes) -> list[InventoryRow]:
+    """Validate workbook bytes using the same rules as the local file reader."""
     if len(contents) > MAX_FILE_BYTES:
         raise InventoryImportError("The .xls file exceeds the 10 MiB size limit.")
     try:

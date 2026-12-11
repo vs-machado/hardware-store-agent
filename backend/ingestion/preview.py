@@ -6,12 +6,13 @@ from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import load_only
+from sqlalchemy.orm import Session, load_only
 
 from backend.db import SessionFactory
 from backend.ingestion.inventory_xls import (
     InventoryImportError,
     InventoryRow,
+    parse_inventory_xls,
     read_inventory_xls,
 )
 from backend.models.product import Product
@@ -53,16 +54,7 @@ def build_import_preview(
     )
 
 
-def main() -> None:
-    """Validate an XLS and print preview counts without changing the database."""
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("file", type=Path)
-    args = parser.parse_args()
-    try:
-        rows = read_inventory_xls(args.file)
-    except (InventoryImportError, OSError) as exc:
-        parser.exit(1, f"Inventory validation failed: {exc}\n")
-
+def _preview_catalog(rows: Iterable[InventoryRow], session: Session) -> ImportCounts:
     statement = select(Product).options(
         load_only(
             Product.internal_code,
@@ -73,9 +65,28 @@ def main() -> None:
             Product.active,
         )
     )
+    return build_import_preview(rows, session.scalars(statement))
+
+
+def preview_workbook(contents: bytes) -> ImportCounts:
+    """Validate an uploaded XLS and compare it with the catalog without writes."""
+    rows = parse_inventory_xls(contents)
+    with SessionFactory() as session:
+        return _preview_catalog(rows, session)
+
+
+def main() -> None:
+    """Validate an XLS and print preview counts without changing the database."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("file", type=Path)
+    args = parser.parse_args()
+    try:
+        rows = read_inventory_xls(args.file)
+    except (InventoryImportError, OSError) as exc:
+        parser.exit(1, f"Inventory validation failed: {exc}\n")
     try:
         with SessionFactory() as session:
-            counts = build_import_preview(rows, session.scalars(statement))
+            counts = _preview_catalog(rows, session)
     except SQLAlchemyError:
         parser.exit(
             1, "Could not read the catalog. Check the connection and migrations.\n"

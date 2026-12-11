@@ -8,6 +8,8 @@ backend/**
 !backend/ingestion/*.py
 !backend/models/
 !backend/models/*.py
+!backend/routes/
+!backend/routes/*.py
 !backend/schemas/
 !backend/schemas/*.py
 !alembic.ini

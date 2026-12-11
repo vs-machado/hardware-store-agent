@@ -18,7 +18,7 @@ To see which migration is applied, run `docker compose run --rm backend alembic 
 
 `backend/db.py` uses the PostgreSQL connection settings supplied by Compose (`PGHOST`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, and optional `PGPORT`). Use `get_session` as a FastAPI dependency; writes through that session require an explicit commit. For worker jobs, use `with SessionFactory.begin() as session:` to commit on success or roll back on error.
 
-The Python and Node images install dependencies from their lockfiles. The `backend` and `frontend` services are currently for one-off checks; the API, web interface, and worker do not have entry points yet.
+The Python and Node images install dependencies from their lockfiles. Use the `backend` service for migrations, one-off checks, and the local inventory preview API. Start the web interface with Vite.
 
 ```sh
 docker compose build backend frontend
@@ -66,6 +66,17 @@ docker compose run --rm --user "$(id -u):$(id -g)" \
 ```
 
 The preview prints counts for new, updated, and missing products and for incoming rows with zero or negative stock. Stock counts can overlap with new or updated products. The command only reads the catalog.
+
+### Preview in the browser
+
+After applying the database migrations, start the API and Vite in separate terminals:
+
+```sh
+docker compose run --rm --service-ports backend uvicorn backend.main:app --host 0.0.0.0
+npm --prefix frontend run dev
+```
+
+Use the address printed by Vite. The browser uploads raw `.xls` bytes to `POST /admin/imports/preview` with `Content-Type: application/vnd.ms-excel`. The API accepts up to 10 MiB and returns the preview counts. This route is for local development: Compose binds port 8000 to loopback, and the route has no administrator authentication or apply operation yet.
 
 ## Lint and format
 
