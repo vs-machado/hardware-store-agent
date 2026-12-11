@@ -3,8 +3,8 @@ from decimal import Decimal
 import pytest
 import xlwt
 
-import backend.inventory_import as inventory
-from backend.inventory_import import InventoryImportError, read_inventory_xls
+from backend.ingestion import inventory_xls as inventory
+from backend.ingestion.inventory_xls import InventoryImportError, read_inventory_xls
 
 HEADERS = ("procod", "prodes", "prouni", "propdv", "qtde", "loja", "proref")
 VALID_ROW = ("00123", "Arruela", "UN", 12.35, 3, "01", "7894900011517")

@@ -16,6 +16,8 @@ PostgreSQL 16 uses a named volume and has no port published on the host. Other C
 
 To see which migration is applied, run `docker compose run --rm backend alembic current`.
 
+`backend/db.py` uses the PostgreSQL connection settings supplied by Compose (`PGHOST`, `PGDATABASE`, `PGUSER`, `PGPASSWORD`, and optional `PGPORT`). Use `get_session` as a FastAPI dependency; writes through that session require an explicit commit. For worker jobs, use `with SessionFactory.begin() as session:` to commit on success or roll back on error.
+
 The Python and Node images install dependencies from their lockfiles. The `backend` and `frontend` services are currently for one-off checks; the API, web interface, and worker do not have entry points yet.
 
 ```sh
@@ -48,7 +50,7 @@ Place the local export in `data/imports/`, which is ignored by Git. Run this com
 
 ```sh
 export UV_PROJECT_ENVIRONMENT=.worktools/venv
-uv run --locked python -m backend.inventory_import data/imports/balanco.xls
+uv run --locked python -m backend.ingestion.inventory_xls data/imports/balanco.xls
 ```
 
 The command validates a single-sheet, single-store `.xls` and prints row counts without writing to the catalog. The fields retained are `procod` (internal code), `prodes` (original description), `prouni` (optional unit), `propdv` (sale price), and `qtde` (quantity). `loja` guards against mixing store exports. A GTIN source has not been confirmed. Zero and negative quantities are retained as unavailable; blank quantities are rejected. Confirm that the export is complete and `procod` is stable across exports before applying a snapshot.
