@@ -1,5 +1,25 @@
 # ÉFácil Ferragista
 
+## Local Docker setup
+
+Copy `.env.example` to `.env` and set `POSTGRES_PASSWORD` before running Compose:
+
+```sh
+cp .env.example .env
+# Set POSTGRES_PASSWORD in .env, then:
+docker compose up -d --wait db
+```
+
+PostgreSQL 16 uses a named volume and has no port published on the host. Other Compose services can connect to `db:5432`. The image includes pgvector; the first Alembic migration should enable `vector` before creating anything that depends on it. `docker compose down` stops the stack and keeps the data.
+
+The Python and Node images install dependencies from their lockfiles. The `backend` and `frontend` services are currently for one-off checks; the API, web interface, and worker do not have entry points yet.
+
+```sh
+docker compose build backend frontend
+docker compose run --rm backend
+docker compose run --rm frontend
+```
+
 ## Install dependencies
 
 With `uv` and Python 3.10 installed, run the following from the project root:
