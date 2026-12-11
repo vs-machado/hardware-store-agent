@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-lint:
+    name: Backend / Ruff
+    runs-on: ubuntu-latest
+    env:
+      UV_PROJECT_ENVIRONMENT: .worktools/venv
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install development tools
+        run: uv sync --locked --python 3.10 --only-dev
+      - name: Check lint and formatting
+        run: |
+          uv run --no-sync ruff check .
+          uv run --no-sync ruff format --check .
+
+  frontend-lint:
+    name: Frontend / Biome
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm --prefix frontend ci
+      - name: Check lint, formatting, and imports
+        run: npm --prefix frontend run check -- ../biome.json

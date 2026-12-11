@@ -39,3 +39,9 @@ npm --prefix frontend run check
 ```
 
 The frontend check runs Biome's lint, formatting, and import organization checks together. Use `npm --prefix frontend run lint` for lint only. Both commands fail on warnings. To apply formatting, run `uv run --locked ruff format .` for Python or `npm --prefix frontend run format` for the frontend.
+
+## Continuous integration
+
+GitHub Actions runs Ruff and Biome in parallel on every push and pull request. The CI jobs check the full project rather than only staged files.
+
+Add test jobs alongside the features they cover. Fast tests should run on pull requests and pushes to the default branch. Longer end-to-end checks and checks against real external services can run on a schedule or manually.
