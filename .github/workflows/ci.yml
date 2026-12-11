@@ -43,3 +43,21 @@ jobs:
         run: npm --prefix frontend ci
       - name: Check lint, formatting, and imports
         run: npm --prefix frontend run check -- ../biome.json
+
+  backend-tests:
+    name: Backend / Tests
+    if: github.event_name == 'pull_request' || github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    env:
+      UV_PROJECT_ENVIRONMENT: .worktools/venv
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+      - name: Install Python dependencies
+        run: uv sync --locked --python 3.10
+      - name: Run backend tests
+        run: uv run --no-sync python -m pytest
