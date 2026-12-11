@@ -14,6 +14,8 @@ RUN uv sync --locked --no-dev --no-cache --python /usr/local/bin/python
 
 FROM python-base AS backend
 COPY --from=python-deps /opt/venv /opt/venv
+COPY alembic.ini ./
+COPY migrations/ ./migrations/
 USER nobody
 CMD ["python", "-c", "import fastapi, psycopg, xlrd; print('Backend dependencies OK')"]
 
