@@ -1,0 +1,30 @@
+{
+  "$schema": "./frontend/node_modules/@biomejs/biome/configuration_schema.json",
+  "files": {
+    "includes": [
+      "biome.json",
+      "frontend/**",
+      "!!frontend/node_modules",
+      "!!frontend/dist",
+      "!frontend/package-lock.json"
+    ]
+  },
+  "formatter": {
+    "indentStyle": "space",
+    "indentWidth": 2
+  },
+  "linter": {
+    "rules": {
+      "style": {
+        "useImportsFirst": "error"
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  }
+}

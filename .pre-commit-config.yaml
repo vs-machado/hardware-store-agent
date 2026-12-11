@@ -1,0 +1,19 @@
+repos:
+  - repo: local
+    hooks:
+      - id: ruff-check
+        name: Ruff lint
+        entry: env UV_PROJECT_ENVIRONMENT=.worktools/venv uv run --no-sync ruff check --force-exclude --
+        language: system
+        files: '\.pyi?$|^pyproject\.toml$'
+      - id: ruff-format
+        name: Ruff format check
+        entry: env UV_PROJECT_ENVIRONMENT=.worktools/venv uv run --no-sync ruff format --check --force-exclude --
+        language: system
+        files: '\.pyi?$|^pyproject\.toml$'
+      - id: biome-check
+        name: Biome check
+        entry: node frontend/node_modules/@biomejs/biome/bin/biome check --error-on-warnings --
+        language: system
+        files: '^biome\.json$|^frontend/.*\.(?:[cm]?[jt]sx?|jsonc?|css|html|graphql|gql)$'
+        exclude: '^frontend/(?:dist/|node_modules/|package-lock\.json$)'
