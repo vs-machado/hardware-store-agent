@@ -55,6 +55,18 @@ uv run --locked python -m backend.ingestion.inventory_xls data/imports/balanco.x
 
 The command validates a single-sheet, single-store `.xls` and prints row counts without writing to the catalog. The fields retained are `procod` (internal code), `prodes` (original description), `prouni` (optional unit), `propdv` (sale price), and `qtde` (quantity). `loja` guards against mixing store exports. A GTIN source has not been confirmed. Zero and negative quantities are retained as unavailable; blank quantities are rejected. Confirm that the export is complete and `procod` is stable across exports before applying a snapshot.
 
+### Preview catalog changes
+
+After building the backend image and applying the migrations, compare the export with `public.products`:
+
+```sh
+docker compose run --rm --user "$(id -u):$(id -g)" \
+  --volume "$PWD/data/imports:/imports:ro" backend \
+  python -m backend.ingestion.preview /imports/balanco.xls
+```
+
+The preview prints counts for new, updated, and missing products and for incoming rows with zero or negative stock. Stock counts can overlap with new or updated products. The command only reads the catalog.
+
 ## Lint and format
 
 After installing the Python and frontend dependencies, enable the Git hook once per clone:
