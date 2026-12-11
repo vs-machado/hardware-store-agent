@@ -1,0 +1,26 @@
+# syntax=docker/dockerfile:1
+FROM ghcr.io/astral-sh/uv:0.13.6 AS uv
+
+FROM python:3.10-slim-bookworm AS python-base
+ENV PATH="/opt/venv/bin:$PATH"
+WORKDIR /app
+
+FROM python-base AS python-deps
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never
+COPY --from=uv /uv /usr/local/bin/uv
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-dev --no-cache --python /usr/local/bin/python
+
+FROM python-base AS backend
+COPY --from=python-deps /opt/venv /opt/venv
+USER nobody
+CMD ["python", "-c", "import fastapi, psycopg, xlrd; print('Backend dependencies OK')"]
+
+FROM node:22-alpine AS frontend
+WORKDIR /app/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci
+COPY biome.json /app/biome.json
+USER node
+CMD ["npm", "run", "check", "--", "../biome.json"]
