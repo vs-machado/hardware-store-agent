@@ -37,6 +37,7 @@ test("new chats appear immediately and keep separate histories", async ({
   await expect(log).not.toContainText("001058");
   await page.getByRole("link", { name: "Estoque" }).click();
   await page.getByRole("link", { name: "Chat" }).click();
+  await expect(log).toBeVisible();
   const current = await historyList(page);
   await expect(current.getByRole("listitem")).toHaveCount(2);
   await current.getByRole("button", { name: first }).click();
