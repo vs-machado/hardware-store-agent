@@ -32,6 +32,21 @@ services:
       PGUSER: hardware_store
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
+  worker:
+    build:
+      context: .
+      target: backend
+    command: ["python", "-m", "backend.enrichment.worker"]
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      PGHOST: db
+      PGDATABASE: hardware_store
+      PGUSER: hardware_store
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
   frontend:
     profiles: [tools]
     build:

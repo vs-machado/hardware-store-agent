@@ -81,6 +81,18 @@ Use the address printed by Vite and sign in with the administrator credentials. 
 
 The API currently uses HTTP Basic with Argon2id password hashes. Compose publishes it on loopback for local development. Use HTTPS and production authentication protections before making it remotely accessible. Stage uploads in the `inventory_uploads` volume. Run `docker compose run --rm backend python -m backend.services.inventory` periodically to remove unconfirmed uploads after 24 hours.
 
+## Enrichment worker
+
+After `alembic upgrade head`, run `docker compose up -d --build worker`.
+Migration 0005 queues existing active pending products. PostgreSQL triggers keep
+one job per product in the inventory transaction. Identity changes replace the
+job; deactivation removes it. Price and positive stock changes preserve work.
+
+Workers poll every three seconds, reclaim expired 60-second leases and allow
+three attempts. Inspect progress with `SELECT status, count(*) FROM enrichment_jobs GROUP BY status;`.
+`ready` means the worker prepared search queries (valid GTIN first, description
+second). Products remain pending until search, extraction and validation are integrated.
+
 ## Lint and format
 
 After installing the Python and frontend dependencies, enable the Git hook once per clone:
