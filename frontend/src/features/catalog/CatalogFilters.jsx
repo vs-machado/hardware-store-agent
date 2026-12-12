@@ -1,54 +1,75 @@
-import { Boxes, CircleCheck, PackageX, Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { formatNumber } from "../../shared/format.js";
 
-const styles = {
-  all: [Boxes, "bg-blue-100 text-blue-700"],
-  available: [CircleCheck, "bg-emerald-100 text-emerald-800"],
-  unavailable: [PackageX, "bg-rose-100 text-rose-800"],
-};
-
-export function CatalogFilters({ filters, query, onQueryChange }) {
+export function CatalogFilters({ filters, query, onQueryChange, table }) {
   return (
-    <div className="mt-6 mb-4">
-      <fieldset
-        className="grid grid-cols-3 gap-2 sm:gap-4"
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <TabsList
         aria-label="Disponibilidade"
+        className="max-sm:w-full max-sm:h-11"
       >
-        {filters.map(({ id, label, count, selected, select }) => {
-          const [Icon, color] = styles[id];
-          return (
-            <button
-              type="button"
-              key={id}
-              aria-pressed={selected}
-              onClick={select}
-              className="panel flex flex-col items-center gap-1 px-1 py-3 hover:border-accent aria-pressed:border-accent aria-pressed:ring-1 aria-pressed:ring-accent sm:flex-row sm:gap-4 sm:p-5 sm:text-left"
-            >
-              <span
-                className={`grid size-8 place-items-center rounded-xl sm:size-12 ${color}`}
-              >
-                <Icon size={21} />
-              </span>
-              <span className="text-[10px] text-muted min-[370px]:text-xs sm:text-sm">
-                {label}{" "}
-                <strong className="block text-xl font-bold text-ink tabular-nums sm:text-2xl">
-                  {count}
-                </strong>
-              </span>
-            </button>
-          );
-        })}
-      </fieldset>
-      <label className="mt-6 flex min-h-11 w-full items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-muted focus-within:border-accent focus-within:ring-3 focus-within:ring-tint sm:max-w-sm">
-        <Search size={17} />
-        <span className="sr-only">Buscar produto</span>
-        <input
-          className="w-full min-w-0 text-ink outline-none md:text-sm"
-          type="search"
-          placeholder="Buscar por nome ou código"
-          value={query}
-          onChange={(event) => onQueryChange(event.currentTarget.value)}
-        />
-      </label>
+        {filters.map(({ id, label, count }) => (
+          <TabsTrigger
+            value={id}
+            key={id}
+            className="gap-2 px-3 text-[13px] data-[state=active]:bg-card data-[state=active]:text-primary max-sm:px-1 max-sm:text-xs"
+          >
+            {label}
+            <span className="text-xs tabular-nums text-muted-foreground max-[380px]:hidden">
+              {formatNumber(count)}
+            </span>
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <div className="flex grow items-center justify-end gap-2 sm:grow-0">
+        <div className="relative w-full sm:w-64">
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            aria-label="Buscar produto"
+            className="bg-card pl-9"
+            type="search"
+            placeholder="Buscar por nome ou código"
+            value={query}
+            onChange={(event) => onQueryChange(event.currentTarget.value)}
+          />
+        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" className="max-md:hidden">
+              <SlidersHorizontal />
+              Colunas
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuLabel>Colunas visíveis</DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            {table
+              .getAllLeafColumns()
+              .filter((column) => column.getCanHide())
+              .map((column) => (
+                <DropdownMenuCheckboxItem
+                  key={column.id}
+                  checked={column.getIsVisible()}
+                  onCheckedChange={(value) => column.toggleVisibility(value)}
+                  onSelect={(event) => event.preventDefault()}
+                >
+                  {column.columnDef.header}
+                </DropdownMenuCheckboxItem>
+              ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
     </div>
   );
 }

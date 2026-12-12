@@ -1,6 +1,6 @@
 import { Package } from "lucide-react";
 
-import { Badge } from "./ui/Badge.jsx";
+import { StatusBadge } from "./StatusBadge.jsx";
 
 // Illustrations are specific to the synthetic catalog.
 const illustrations = {
@@ -73,12 +73,12 @@ const illustrations = {
 export function ProductIcon({ code }) {
   return (
     <span
-      className="grid size-10.5 shrink-0 place-items-center rounded-[10px] bg-soft"
+      className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-muted/50 saturate-75"
       aria-hidden="true"
     >
       {illustrations[code] ? (
         <svg
-          className="size-8.5"
+          className="size-7"
           viewBox="0 0 48 48"
           stroke="#2c3e46"
           strokeWidth="1.6"
@@ -99,15 +99,8 @@ export function ProductIcon({ code }) {
 export function Availability({ quantity }) {
   const available = quantity > 0;
   return (
-    <Badge
-      className={
-        available
-          ? "bg-emerald-100 text-emerald-800"
-          : "bg-rose-100 text-rose-800"
-      }
-    >
-      <span className="size-1.5 rounded-full bg-current opacity-80" />
+    <StatusBadge tone={available ? "positive" : "negative"}>
       {available ? "Disponível" : "Indisponível"}
-    </Badge>
+    </StatusBadge>
   );
 }

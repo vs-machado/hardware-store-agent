@@ -3,14 +3,14 @@
 From the repository root, run `npm --prefix frontend ci`, then
 `npm --prefix frontend run dev`. Open the URL shown by Vite.
 
-From **Estoque**, browse the sample catalog by name, code, or availability.
+From **“Estoque”**, browse the sample catalog by name, code, or availability.
 Follow the [project setup](../README.md#preview-in-the-browser) to apply the
-migrations, create an administrator, and start the local API. Open **Importar
-planilha** in Vite and choose an `.xls` export. Review the preview and select
-**Aplicar estoque** only after confirming that the export is complete.
+migrations, create an administrator, and start the local API. Open **“Importar
+planilha”** in Vite and choose an `.xls` export. Review the preview and select
+**“Aplicar estoque”** only after confirming that the export is complete.
 Vite proxies inventory requests to `127.0.0.1:8000`.
 
-Open **Chat** and try **Vocês têm trena de 5 m?** to see a product card with
+Open **“Chat”** and try **Vocês têm trena de 5 m?** to see a product card with
 price and availability. Answers are based on simple keyword matching against
 the same sample inventory. Conversation history is kept in memory until the
 page is reloaded.
@@ -28,6 +28,7 @@ The frontend uses vertical slices. Keep the page, components, hooks, and data
 access for a feature together in its directory under `src/features/`:
 
 - `catalog/`: product table, search, availability filters, and sorting.
+- `enrichment/` displays simulated progress, evidence and retry actions.
 - `chat/`: conversation history, messages, composer, and demo search.
 - `inventory-import/`: administrator access, workbook selection, review,
   confirmation, and requests to the inventory API.
@@ -37,8 +38,18 @@ and `src/shared/`, but should not reach into another slice. Move code into
 `shared/` only when multiple slices need it, as with product visuals, sample
 inventory, and formatting helpers.
 
-Use Tailwind utilities in JSX. Keep shared design tokens, base styles and
-common control styles in `src/styles.css`.
+## UI components
+
+The shadcn/ui CLI installed the New York Radix components as JavaScript
+in `src/components/ui/`. See `components.json` for the registry configuration
+and `src/styles.css` for the store theme. The catalog combines the shadcn/ui
+Table with TanStack Table for sorting and column visibility.
+
+From `frontend/`, add components with `npx shadcn@4.24.1 add <name>`.
+Review changes before replacing generated files. Local adjustments include
+Portuguese accessibility labels, a sidebar that keeps its state in memory,
+a visible mobile close button, and the accessible progress value.
+The shadcn/ui license is included in `public/shadcn-LICENSE.txt`.
 
 ## Browser checks
 

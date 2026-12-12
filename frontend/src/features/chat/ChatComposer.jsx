@@ -1,5 +1,6 @@
 import { ArrowUp } from "lucide-react";
-import { Button } from "../../shared/ui/Button.jsx";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
 
 export function ChatComposer({
   inputRef,
@@ -25,17 +26,17 @@ export function ChatComposer({
 
   return (
     <form
-      className="mx-auto flex w-[min(660px,100%-32px)] shrink-0 items-end gap-2.5 rounded-[20px] border border-[#ccd4d7] bg-white p-3 pl-5 shadow-lg shadow-blue-950/5 focus-within:border-accent focus-within:ring-3 focus-within:ring-tint"
+      className="mx-auto flex w-[min(660px,100%-32px)] shrink-0 items-end gap-2.5 rounded-[20px] border border-input bg-card p-3 pl-5 shadow-sm focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30"
       onSubmit={submit}
     >
       <label className="sr-only" htmlFor="chat-question">
         Sua pergunta
       </label>
-      <textarea
+      <Textarea
         ref={inputRef}
         id="chat-question"
         rows={compact ? 1 : 2}
-        className={`min-w-0 flex-1 field-sizing-content resize-none py-2.5 leading-6 outline-none placeholder:text-[#68777e] ${compact ? "max-h-[min(22dvh,160px)] min-h-11" : "max-h-40 min-h-21"}`}
+        className={`min-w-0 flex-1 resize-none border-0 px-0 py-2.5 leading-6 shadow-none focus-visible:ring-0 md:text-base ${compact ? "max-h-[min(22dvh,160px)] min-h-11" : "max-h-40 min-h-21"}`}
         value={draft}
         onChange={(event) => onDraftChange(event.currentTarget.value)}
         onKeyDown={handleKey}

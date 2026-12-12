@@ -1,9 +1,10 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
+import { SidebarProvider } from "@/components/ui/sidebar";
 import { CatalogPage } from "../features/catalog/CatalogPage.jsx";
 import { ChatPage } from "../features/chat/ChatPage.jsx";
 import { EnrichmentPage } from "../features/enrichment/EnrichmentPage.jsx";
 import { InventoryImportPage } from "../features/inventory-import/InventoryImportPage.jsx";
-import { AppHeader } from "./AppHeader.jsx";
+import { AppHeader, AppSidebar } from "./AppHeader.jsx";
 
 const titles = {
   enrichment: "Enriquecimento de produtos",
@@ -25,23 +26,27 @@ function subscribe(onChange) {
 }
 
 export function App() {
+  const [historyContainer, setHistoryContainer] = useState(null);
   const view = useSyncExternalStore(subscribe, currentView);
   useEffect(() => {
     document.title = `${titles[view]} | ÉFácil Ferragista`;
   }, [view]);
 
   return (
-    <div
-      className={`flex flex-col lg:flex-row ${view === "chat" ? "h-dvh" : "min-h-dvh"}`}
-    >
-      <AppHeader view={view} />
-      {view === "catalog" && <CatalogPage />}
-      {view === "enrichment" && <EnrichmentPage />}
-      {view === "import" && <InventoryImportPage />}
-      {/* Keep the in-memory conversations alive across page changes. */}
-      <div className="min-h-0 min-w-0 flex-1" hidden={view !== "chat"}>
-        <ChatPage />
+    <SidebarProvider style={{ "--sidebar-width": "14.5rem" }}>
+      <AppSidebar view={view} historyRef={setHistoryContainer} />
+      <div
+        className={`flex min-w-0 flex-1 flex-col ${view === "chat" ? "h-dvh" : ""}`}
+      >
+        <AppHeader view={view} />
+        {view === "catalog" && <CatalogPage />}
+        {view === "enrichment" && <EnrichmentPage />}
+        {view === "import" && <InventoryImportPage />}
+        {/* Keep the in-memory conversations alive across page changes. */}
+        <div className="min-h-0 min-w-0 flex-1" hidden={view !== "chat"}>
+          <ChatPage historyContainer={historyContainer} />
+        </div>
       </div>
-    </div>
+    </SidebarProvider>
   );
 }

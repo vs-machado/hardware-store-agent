@@ -1,11 +1,18 @@
-import { History, MessageSquare, Plus, X } from "lucide-react";
-import { useLayoutEffect, useRef } from "react";
-import { Button } from "../../shared/ui/Button.jsx";
+import { History, MessageSquare, Plus } from "lucide-react";
+import { useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 function ThreadList({ threads, activeId, onOpen }) {
   if (!threads.length)
     return (
-      <p className="px-3 py-2 text-sm text-muted">
+      <p className="px-3 py-2 text-sm text-muted-foreground">
         Suas conversas aparecerão aqui.
       </p>
     );
@@ -16,7 +23,7 @@ function ThreadList({ threads, activeId, onOpen }) {
         return (
           <li key={id}>
             <button
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left font-normal text-muted hover:bg-rule focus-visible:-outline-offset-2 aria-[current=true]:bg-tint aria-[current=true]:font-medium aria-[current=true]:text-accent"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left font-normal text-muted-foreground text-sm hover:bg-muted focus-visible:-outline-offset-2 aria-[current=true]:bg-muted aria-[current=true]:font-medium aria-[current=true]:text-foreground"
               type="button"
               title={title}
               aria-current={id === activeId ? "true" : undefined}
@@ -32,16 +39,16 @@ function ThreadList({ threads, activeId, onOpen }) {
   );
 }
 
-export function ChatHistory({ threads, activeId, onOpen, onNew }) {
-  const dialog = useRef(null);
+export function ChatHistory({ container, threads, activeId, onOpen, onNew }) {
+  const [open, setOpen] = useState(false);
   const sidebar = useRef(null);
   const newest = threads[0];
   useLayoutEffect(() => {
-    if (newest) sidebar.current.scrollTop = 0;
+    if (newest && sidebar.current) sidebar.current.scrollTop = 0;
   }, [newest]);
 
   function select(id) {
-    dialog.current.close();
+    setOpen(false);
     onOpen(id);
   }
 
@@ -49,58 +56,45 @@ export function ChatHistory({ threads, activeId, onOpen, onNew }) {
     <ThreadList threads={threads} activeId={activeId} onOpen={select} />
   );
   const create = (
-    <Button
-      type="button"
-      variant="outline"
-      className="shrink-0 justify-start"
-      onClick={onNew}
-    >
-      <Plus size={18} /> Nova conversa
+    <Button variant="outline" onClick={onNew}>
+      <Plus /> Nova conversa
     </Button>
   );
 
-  return (
-    <>
+  if (container)
+    return createPortal(
       <aside
-        className="hidden w-[clamp(232px,22vw,280px)] shrink-0 flex-col border-r border-rule bg-white px-4 pt-6 md:flex"
+        className="flex h-full flex-col gap-3 border-t px-3 pt-4"
         aria-label="Histórico de conversas"
       >
         {create}
-        <h2 className="mx-3 mt-8 mb-2.5 text-[13px] font-medium tracking-normal text-muted">
+        <h2 className="mt-2 px-2 text-xs font-medium tracking-normal text-muted-foreground">
           Histórico
         </h2>
-        <div className="overflow-y-auto overscroll-contain" ref={sidebar}>
+        <div ref={sidebar} className="overflow-y-auto overscroll-contain">
           {list}
         </div>
-      </aside>
-      <div className="flex items-center justify-between border-b border-rule px-4 py-2 md:hidden">
-        <button
-          className="inline-flex items-center gap-2"
-          type="button"
-          onClick={() => dialog.current.showModal()}
+      </aside>,
+      container,
+    );
+
+  return (
+    <div className="flex items-center justify-between px-3 py-2">
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>
+          <Button variant="ghost">
+            <History /> Histórico
+          </Button>
+        </DialogTrigger>
+        <DialogContent
+          aria-describedby={undefined}
+          className="max-h-[76dvh] grid-cols-1 grid-rows-[auto_minmax(0,1fr)]"
         >
-          <History size={17} /> Histórico
-        </button>
-        {create}
-      </div>
-      <dialog
-        ref={dialog}
-        aria-label="Histórico de conversas"
-        className="m-auto max-h-[76dvh] w-[min(24rem,100%-32px)] rounded-2xl bg-white px-4 pb-3 text-inherit backdrop:bg-black/30"
-      >
-        <div className="sticky top-0 flex items-center justify-between bg-white py-2.5">
-          <h2>Histórico</h2>
-          <button
-            type="button"
-            className="grid size-11 place-items-center"
-            aria-label="Fechar histórico"
-            onClick={() => dialog.current.close()}
-          >
-            <X size={20} />
-          </button>
-        </div>
-        {list}
-      </dialog>
-    </>
+          <DialogTitle>Histórico</DialogTitle>
+          <div className="overflow-y-auto">{list}</div>
+        </DialogContent>
+      </Dialog>
+      {create}
+    </div>
   );
 }

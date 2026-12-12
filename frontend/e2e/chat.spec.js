@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { navigate } from "./navigation.js";
 
 async function historyList(page) {
   const open = page.getByRole("button", { name: "Histórico", exact: true });
@@ -35,8 +36,8 @@ test("new chats appear immediately and keep separate histories", async ({
   await page.getByRole("button", { name: "Enviar" }).click();
   await expect(log).toContainText("R$ 5,90");
   await expect(log).not.toContainText("001058");
-  await page.getByRole("link", { name: "Estoque" }).click();
-  await page.getByRole("link", { name: "Chat" }).click();
+  await navigate(page, "Estoque");
+  await navigate(page, "Chat");
   await expect(log).toBeVisible();
   const current = await historyList(page);
   await expect(current.getByRole("listitem")).toHaveCount(2);
