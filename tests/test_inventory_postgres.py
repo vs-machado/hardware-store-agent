@@ -14,6 +14,8 @@ from sqlalchemy.orm import sessionmaker
 from backend.enrichment import worker
 from backend.enrichment.extraction import extract
 from backend.enrichment.jobs import claim, finish
+from backend.ingestion.inventory_xls import parse_inventory_xls
+from backend.ingestion.preview import build_import_preview
 from backend.main import app
 from backend.models.import_run import ImportRun
 from backend.models.product import Product
@@ -86,7 +88,7 @@ def database(monkeypatch, tmp_path):
         engine.dispose()
 
 
-def _workbook():
+def _workbook(gtin=None):
     workbook = xlwt.Workbook()
     sheet = workbook.add_sheet("Inventory")
     rows = (
@@ -98,6 +100,9 @@ def _workbook():
     for row_index, row in enumerate(rows):
         for col_index, value in enumerate(row):
             sheet.write(row_index, col_index, value)
+    if gtin is not None:
+        sheet.write(0, 6, "gtin")
+        sheet.write(3, 6, gtin)
     output = BytesIO()
     workbook.save(output)
     return output.getvalue()
@@ -257,3 +262,28 @@ def test_reclaim_and_retry_limit(database):
         session.execute(text("UPDATE enrichment_jobs SET next_attempt_at = now()"))
         assert finish(session, claim(session), error="TimeoutError")
         assert session.scalar(text("SELECT status FROM enrichment_jobs")) == "failed"
+
+
+def test_gtin_import_requeues_and_invalidates_stale_knowledge(database):
+    factory, _ = database
+    with factory.begin() as session:
+        rows = parse_inventory_xls(_workbook("04006381333931"))
+        inventory._update_products(session, rows, inventory._catalog(session))
+        session.flush()
+        old = claim(session)
+        assert old.gtin == "04006381333931"
+        assert worker.prepare_queries(old) == ["04006381333931", "Bolt"]
+        product = session.scalar(select(Product).where(Product.internal_code == "004"))
+        product.enrichment = {"brand": "old"}
+        product.enrichment_status = "enriched"
+        catalog = inventory._catalog(session)
+        assert (
+            build_import_preview(parse_inventory_xls(_workbook()), catalog).updated == 0
+        )
+        changed = parse_inventory_xls(_workbook("7894900011517"))
+        assert build_import_preview(changed, catalog).updated == 1
+        inventory._update_products(session, changed, catalog)
+        session.flush()
+        assert product.enrichment == {} and product.enrichment_status == "pending"
+        new = claim(session)
+        assert new.id != old.id and new.gtin == "7894900011517"

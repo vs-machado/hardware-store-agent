@@ -5,6 +5,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.enrichment.content import VARIANT_ROW, product_lines
 from backend.scraping.crawl import CrawlResult
 
 _LABELS = {
@@ -79,15 +80,33 @@ def extract(
     """Read explicit key/value lines and two-cell tables; abstain on ambiguity."""
     attributes: dict[str, Evidence] = {}
     conflicts: set[str] = set()
-    for line in page.markdown.splitlines():
+    # A scoped variant preserves the original GTIN line as the only evidence.
+    row = VARIANT_ROW.fullmatch(page.markdown.strip())
+    if row and identity == "confirmed" and len(page.markdown) <= 300:
+        measure = row[2].casefold()
+        key = {"v": "voltage", "w": "power", "l": "volume"}[measure[-1]]
+        fact = _parse(key, measure, page.markdown)
+        if fact:
+            attributes[key] = fact
+    for line, visible in product_lines(page.markdown):
         if not 0 < len(line) <= 300:
             continue
-        text = line.strip().strip("|").lstrip(" -*•").replace("**", "")
+        text = (
+            re.sub(r"\[([^\[\]]+)\]", r"\1", visible)
+            .strip()
+            .strip("|")
+            .lstrip(" -*•")
+            .replace("**", "")
+        )
         cells = text.split("|") if "|" in text else text.split(":", 1)
         if len(cells) != 2:
             continue
         key = _LABELS.get(cells[0].strip().rstrip(":").casefold())
-        raw = cells[1].strip()
+        raw = cells[1].strip().removesuffix(";").rstrip()
+        if key == "brand":
+            raw = re.split(r"\s+referência:", raw, flags=re.IGNORECASE)[0]
+        if key in _UNITS:
+            raw = raw.removesuffix(".").rstrip()
         if not key or key in conflicts or not raw:
             continue
         fact = _parse(key, raw, line)

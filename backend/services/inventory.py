@@ -51,6 +51,7 @@ def _catalog_digest(products: list[Product]) -> str:
         (
             p.internal_code,
             p.original_description,
+            p.gtin,
             p.unit,
             str(p.price),
             str(p.quantity),
@@ -143,14 +144,20 @@ def _update_products(
     for row in rows:
         product = remaining.pop(row.internal_code, None)
         if product is None:
-            product = Product(internal_code=row.internal_code)
+            product = Product(internal_code=row.internal_code, gtin=row.gtin)
             session.add(product)
-        elif product.original_description != row.original_description:
-            product.enrichment = {}
-            product.enrichment_status = "pending"
-            product.semantic_text = None
-            product.content_hash = None
-            product.enriched_at = None
+        else:
+            gtin = row.resolved_gtin(product.gtin, product.original_description)
+            if (
+                product.original_description != row.original_description
+                or product.gtin != gtin
+            ):
+                product.gtin = gtin
+                product.enrichment = {}
+                product.enrichment_status = "pending"
+                product.semantic_text = None
+                product.content_hash = None
+                product.enriched_at = None
         product.original_description = row.original_description
         product.unit = row.unit
         product.price = row.price

@@ -4,6 +4,7 @@ import asyncio
 import logging
 import signal
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from threading import Event
 from urllib.parse import urlsplit
 
@@ -11,8 +12,9 @@ import httpx
 
 from backend.db import SessionFactory
 from backend.enrichment.extraction import Candidate, extract
-from backend.enrichment.identity import verify_identity
+from backend.enrichment.identity import assess_identity
 from backend.enrichment.jobs import Claim, claim, finish
+from backend.gtin import canonical_gtin
 from backend.scraping.crawl import crawl
 from backend.scraping.search import search
 
@@ -23,10 +25,8 @@ def prepare_queries(job: Claim) -> list[str]:
     if not description:
         raise ValueError("Missing product description")
     gtin = (job.gtin or "").strip()
-    if len(gtin) in (8, 12, 13, 14) and gtin.isascii() and gtin.isdigit() and int(gtin):
-        checksum = sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(gtin[::-1]))
-        if checksum % 10 == 0 and gtin != description:
-            return [gtin, description]
+    if canonical_gtin(gtin) and gtin != description:
+        return [gtin, description]
     return [description]
 
 
@@ -63,7 +63,10 @@ async def discover(job: Claim, queries: list[str]) -> Candidate:
             asyncio.TimeoutError,
         ):
             continue
-        identity = verify_identity(job.original_description, job.gtin, page)
+        decision = assess_identity(job.original_description, job.gtin, page)
+        identity = decision.verdict
+        if decision.evidence is not None:
+            page = replace(page, markdown=decision.evidence)
         if identity == "confirmed":
             return extract(page, identity=identity)
         if identity == "uncertain" and fallback is None:
