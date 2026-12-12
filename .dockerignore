@@ -4,6 +4,10 @@
 !backend/
 backend/**
 !backend/*.py
+!backend/enrichment/
+!backend/enrichment/*.py
+!backend/scraping/
+!backend/scraping/*.py
 !backend/ingestion/
 !backend/ingestion/*.py
 !backend/models/
