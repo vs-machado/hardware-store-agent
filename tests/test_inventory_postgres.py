@@ -12,6 +12,7 @@ from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import sessionmaker
 
 from backend.enrichment import worker
+from backend.enrichment.extraction import extract
 from backend.enrichment.jobs import claim, finish
 from backend.main import app
 from backend.models.import_run import ImportRun
@@ -22,7 +23,7 @@ from backend.scraping.search import SearchResult
 from backend.services import auth, inventory
 
 _PASSWORD = "synthetic-password"
-_PAGE = CrawlResult("https://example.org/nut", "Nut", "# Nut M6")
+_PAGE = CrawlResult("https://example.org/nut", "Nut", "# Nut M6\nMaterial: Aço")
 _ADMIN = ("test-admin", _PASSWORD)
 _PREVIEW_URL = "/admin/imports/preview?filename=synthetic.xls"
 _XLS_HEADERS = {"Content-Type": "application/vnd.ms-excel"}
@@ -205,7 +206,12 @@ def test_worker_rejects_stale_results_and_preserves_price_only_work(
     with factory.begin() as session:
         old = claim(session)
         session.execute(text("UPDATE products SET original_description = 'Nut'"))
-        assert not finish(session, old, queries=["Washer"], candidate=_PAGE)
+        assert not finish(
+            session,
+            old,
+            queries=["Washer"],
+            candidate=extract(_PAGE, identity="uncertain"),
+        )
         session.execute(text("UPDATE products SET gtin = '4006381333931'"))
     assert all(worker.run_once() for _ in range(3))
     with factory.begin() as session:
@@ -214,6 +220,16 @@ def test_worker_rejects_stale_results_and_preserves_price_only_work(
             text("SELECT status, queries, candidate->>'markdown' FROM enrichment_jobs")
         )
         assert rows.all() == [("ready", ["4006381333931", "Nut"], _PAGE.markdown)] * 3
+        assert (
+            session.scalar(
+                text("""
+            SELECT count(*) FROM enrichment_jobs j JOIN products p ON p.id = j.product_id
+            WHERE j.candidate #>> '{attributes,material,value}' = 'Aço'
+              AND p.enrichment_status = 'pending' AND p.enrichment = '{}'::jsonb
+        """)
+            )
+            == 3
+        )
         session.execute(text("UPDATE products SET active = false"))
         assert claim(session) is None
         session.execute(text("UPDATE products SET active = true"))
@@ -230,7 +246,12 @@ def test_reclaim_and_retry_limit(database):
         assert claim(session) is None
         session.execute(text("UPDATE enrichment_jobs SET lease_until = now()"))
         second = claim(session)
-        assert not finish(session, first, queries=["late"], candidate=_PAGE)
+        assert not finish(
+            session,
+            first,
+            queries=["late"],
+            candidate=extract(_PAGE, identity="uncertain"),
+        )
         assert finish(session, second, error="TimeoutError")
         assert claim(session) is None
         session.execute(text("UPDATE enrichment_jobs SET next_attempt_at = now()"))
