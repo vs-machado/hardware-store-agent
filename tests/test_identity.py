@@ -51,6 +51,23 @@ def test_unscoped_page_with_multiple_variants_is_never_promoted(body):
     assert verify_identity("Bomba AX12 220V", None, page) == "uncertain"
 
 
+def test_technical_sections_belong_to_the_same_product():
+    page = _page(
+        "Loja",
+        "# Furadeira 220 V\n## Especificações\nTensão: 220 V\n### **Aplicações:**",
+    )
+    assert verify_identity("Furadeira 220 V", None, page) == "confirmed"
+
+
+@pytest.mark.parametrize(
+    "section",
+    ["## Especificações técnicas\nTensão: 127 V", "## Ficha técnica: outra furadeira"],
+)
+def test_section_labels_cannot_hide_a_second_variant(section):
+    page = _page("Furadeira 220 V", f"# Furadeira 220 V\n{section}")
+    assert verify_identity("Furadeira 220 V", None, page) == "uncertain"
+
+
 def test_never_assembles_model_and_voltage_from_different_listings():
     page = _page("Catálogo", "- Bomba AX12\n- Outra bomba 220 V")
     assert verify_identity("Bomba AX12 220V", None, page) == "uncertain"

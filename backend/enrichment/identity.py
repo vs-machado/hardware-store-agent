@@ -30,6 +30,19 @@ _MULTIPLE = re.compile(
     r"veja tambem|voce tambem pode gostar|compre tambem|escolha a (?:voltagem|medida))\b"
 )
 _LISTING = re.compile(r"^ *(?:[-*+] |\d+[.)] |\||\[)", re.MULTILINE)
+_SECTION_TITLES = {
+    "aplicacoes",
+    "caracteristicas",
+    "caracteristicas tecnicas",
+    "dados tecnicos",
+    "descricao",
+    "descricao do produto",
+    "dimensoes",
+    "especificacoes",
+    "especificacoes tecnicas",
+    "ficha tecnica",
+    "informacoes tecnicas",
+}
 
 
 def _normalize(value: str) -> str:
@@ -82,7 +95,12 @@ def verify_identity(
     body = _normalize(page.markdown)
     text = f"{title}\n{body}"
     codes = {code for raw in _GTIN.findall(text) if (code := _gtin(raw))}
-    headings = re.findall(r"^ *#{1,3} +(.+)$", body, re.MULTILINE)
+    # Only ignore standalone section labels; a suffix may name another variant.
+    headings = [
+        heading
+        for heading in re.findall(r"^ *#{1,3} +(.+)$", body, re.MULTILINE)
+        if heading.strip(" :*#") not in _SECTION_TITLES
+    ]
     if len(codes) > 1 or _MULTIPLE.search(text) or len(headings) > 1:
         return "uncertain"
 
