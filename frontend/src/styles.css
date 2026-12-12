@@ -1,43 +1,109 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
-@theme {
+@custom-variant dark (&:is(.dark *));
+
+/* The store's light theme uses one petroleum blue accent across shadcn/ui. */
+:root {
+  --background: #f8fbfb;
+  --foreground: #18343f;
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --popover: var(--card);
+  --popover-foreground: var(--foreground);
+  --primary: #106773;
+  --primary-foreground: #fff;
+  --secondary: #e1f0f1;
+  --secondary-foreground: #165763;
+  --muted: #eaf2f3;
+  --muted-foreground: #526b75;
+  --accent: #dceeed;
+  --accent-foreground: #104f59;
+  --destructive: #b6303d;
+  --border: #dce7e9;
+  --input: #c8d9dc;
+  --ring: #388591;
+  --radius: 0.625rem;
+  --sidebar: #edf5f5;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #d2e9e9;
+  --sidebar-accent-foreground: #0c5560;
+  --sidebar-border: #d5e5e6;
+  --sidebar-ring: var(--ring);
+}
+
+@theme inline {
   --font-sans: "Inter Variable", system-ui, sans-serif;
-  --color-navy: #102446;
-  --color-ink: #132749;
-  --color-muted: #596672;
-  --color-line: #d7dbdd;
-  --color-rule: #e7eaec;
-  --color-soft: #f1f5fb;
-  --color-accent: #2356d8;
-  --color-tint: #e7efff;
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
 }
 
 @layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
   body {
-    @apply bg-[#f5f7fc] text-ink antialiased;
+    @apply bg-background text-foreground antialiased;
   }
-  button {
-    @apply min-h-11 cursor-pointer text-sm font-medium transition-colors disabled:cursor-not-allowed;
-  }
-  :focus-visible {
-    @apply outline-2 outline-offset-2 outline-accent;
+  button:not(:disabled),
+  [role="option"],
+  [role="menuitemcheckbox"] {
+    cursor: pointer;
   }
   h1 {
-    @apply text-[clamp(27px,3vw,34px)] leading-tight font-bold tracking-[-0.045em];
+    @apply text-2xl font-semibold tracking-tight md:text-[28px] leading-tight;
   }
   h2 {
-    @apply text-xl font-bold tracking-tight;
+    @apply text-lg font-semibold tracking-tight;
   }
   svg {
     @apply shrink-0;
+  }
+  @media (pointer: coarse) {
+    [data-slot="button"],
+    [data-slot="input"],
+    [data-slot="select-trigger"],
+    [data-slot="sidebar-menu-button"] {
+      min-height: 44px;
+    }
   }
 }
 
 @layer components {
   .panel {
-    @apply rounded-2xl border border-rule bg-white shadow-sm;
+    @apply rounded-lg border bg-card text-card-foreground;
   }
   .page {
-    @apply mx-auto w-full min-w-0 max-w-[80rem] px-4 md:px-8;
+    @apply mx-auto w-full min-w-0 max-w-[78rem] px-4 sm:px-6 lg:px-10;
   }
 }

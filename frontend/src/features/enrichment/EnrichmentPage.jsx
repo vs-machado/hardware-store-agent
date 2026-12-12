@@ -1,20 +1,39 @@
 import { useEffect, useState } from "react";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Progress } from "@/components/ui/progress";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { formatNumber, searchText } from "../../shared/format.js";
-import { Badge } from "../../shared/ui/Badge.jsx";
-import { Button } from "../../shared/ui/Button.jsx";
+import { StatusBadge } from "../../shared/StatusBadge.jsx";
 import { demoService } from "./demoService.js";
+import { EvidenceDialog } from "./EvidenceDialog.jsx";
 
 const states = {
-  pending: { label: "Pendente", color: "bg-blue-100 text-blue-900" },
-  failed: { label: "Falha", color: "bg-rose-100 text-red-800" },
+  pending: { label: "Pendente", tone: "neutral" },
+  failed: { label: "Falha", tone: "negative" },
   candidate: {
     label: "Candidato incerto",
-    color: "bg-amber-100 text-amber-900",
+    tone: "uncertain",
   },
-  confirmed: { label: "Confirmado", color: "bg-emerald-100 text-green-800" },
+  confirmed: { label: "Confirmado", tone: "positive" },
 };
 
-function Progress({ rows }) {
+function AnalysisProgress({ rows }) {
   const counts = Object.fromEntries(
     Object.keys(states).map((key) => [
       key,
@@ -23,20 +42,26 @@ function Progress({ rows }) {
   );
   const analyzed = counts.confirmed + counts.candidate;
   return (
-    <section className="panel p-4 md:p-6" aria-label="Progresso">
+    <section
+      className="panel p-4 max-[380px]:p-3 md:p-6"
+      aria-label="Progresso"
+    >
       <p className="font-medium">
         {formatNumber(analyzed)} de {formatNumber(rows.length)} produtos
         analisados
       </p>
-      <progress
+      <Progress
         aria-label="Produtos analisados"
-        className="my-3 block h-2 w-full overflow-hidden rounded-full accent-accent"
-        value={analyzed}
-        max={rows.length || 1}
+        className="my-3 h-1.5"
+        value={rows.length ? (100 * analyzed) / rows.length : 0}
       />
-      <div className="flex flex-wrap gap-2 text-sm">
+      <div className="grid auto-rows-fr grid-cols-2 gap-2 text-sm lg:grid-cols-4">
         {Object.entries(states).map(([key, state]) => (
-          <Badge key={key} className={state.color}>
+          <Badge
+            variant="outline"
+            className="min-h-7 w-full rounded-md whitespace-normal max-[380px]:px-1 max-[380px]:text-[11px] text-center tabular-nums"
+            key={key}
+          >
             {state.label} · {formatNumber(counts[key])}
           </Badge>
         ))}
@@ -48,7 +73,7 @@ function Progress({ rows }) {
 export function EnrichmentPage({ service = demoService }) {
   const [rows, setRows] = useState(null);
   const [query, setQuery] = useState("");
-  const [status, setStatus] = useState("");
+  const [status, setStatus] = useState("all");
   const [busy, setBusy] = useState(null);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
@@ -88,7 +113,7 @@ export function EnrichmentPage({ service = demoService }) {
   const term = searchText(query);
   const matches = rows?.filter(
     (row) =>
-      (!status || row.status === status) &&
+      (status === "all" || row.status === status) &&
       searchText(`${row.code} ${row.name}`).includes(term),
   );
   return (
@@ -96,7 +121,7 @@ export function EnrichmentPage({ service = demoService }) {
       <div>
         <h1>Enriquecimento de produtos</h1>
         {service === demoService && (
-          <p className="mt-2 text-sm text-muted">
+          <p className="mt-2 text-sm text-muted-foreground">
             Dados simulados. O reprocessamento apenas devolve o produto à fila
             de exemplo até a página ser recarregada.
           </p>
@@ -110,83 +135,80 @@ export function EnrichmentPage({ service = demoService }) {
         <p role="status">Carregando produtos…</p>
       ) : (
         <>
-          <Progress rows={rows} />
+          <AnalysisProgress rows={rows} />
           <div className="grid gap-4 text-sm sm:grid-cols-[1fr_15rem]">
-            <label>
+            <label htmlFor="enrichment-search">
               Produto ou código
-              <input
+              <Input
+                id="enrichment-search"
                 type="search"
-                className="mt-1 block h-11 w-full rounded-md border border-line bg-white px-3"
+                className="mt-1 bg-card"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
             </label>
-            <label>
-              Situação
-              <select
-                className="mt-1 block h-11 w-full rounded-md border border-line bg-white px-3"
-                value={status}
-                onChange={(event) => setStatus(event.target.value)}
-              >
-                <option value="">Todas</option>
-                {Object.entries(states).map(([key, state]) => (
-                  <option key={key} value={key}>
-                    {state.label}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <div>
+              <label htmlFor="status">Situação</label>
+              <Select value={status} onValueChange={setStatus}>
+                <SelectTrigger id="status" className="mt-1 w-full bg-card">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Todas</SelectItem>
+                  {Object.entries(states).map(([key, state]) => (
+                    <SelectItem key={key} value={key}>
+                      {state.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
           <div className="text-sm">
-            <p role="status" className="mb-2 text-muted">
+            <p role="status" className="mb-2 text-muted-foreground">
               {message}
             </p>
-            <div className="panel overflow-x-auto">
-              <table className="w-full min-w-[680px] text-left">
-                <thead className="bg-soft">
-                  <tr>
+            <div className="panel overflow-hidden">
+              <Table className="w-full text-left lg:min-w-[680px]">
+                <TableHeader className="bg-muted/60 max-lg:sr-only">
+                  <TableRow>
                     {["Produto", "Situação", "Evidências ou falha", "Ação"].map(
                       (title) => (
-                        <th key={title} className="p-3 font-medium">
+                        <TableHead key={title} className="p-3 font-medium">
                           {title}
-                        </th>
+                        </TableHead>
                       ),
                     )}
-                  </tr>
-                </thead>
-                <tbody>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {matches.map((row) => (
-                    <tr key={row.code} className="border-b border-rule">
-                      <th scope="row" className="p-3 font-normal">
+                    <TableRow
+                      key={row.code}
+                      className="max-lg:grid max-lg:grid-cols-[minmax(0,1fr)_auto] max-[360px]:grid-cols-1 max-[360px]:[&>*]:col-span-full max-[360px]:[&>*]:justify-self-start max-lg:items-center max-lg:gap-2 max-lg:p-4 max-lg:[&>*]:p-0"
+                    >
+                      <TableHead
+                        scope="row"
+                        className="h-auto p-3 whitespace-normal font-medium"
+                      >
                         {row.name}
-                        <span className="block text-xs text-muted">
+                        <span className="block text-xs text-muted-foreground">
                           {row.code}
                         </span>
-                      </th>
-                      <td className="p-3">
-                        <Badge className={states[row.status].color}>
+                      </TableHead>
+                      <TableCell className="p-3 max-lg:justify-self-end">
+                        <StatusBadge tone={states[row.status].tone}>
                           {states[row.status].label}
-                        </Badge>
-                      </td>
-                      <td className="w-1/3 px-3 wrap-anywhere">
+                        </StatusBadge>
+                      </TableCell>
+                      <TableCell className="px-3 whitespace-normal wrap-anywhere max-lg:text-[13px] lg:w-1/3 max-[360px]:col-span-2">
                         {row.excerpt ? (
-                          <details>
-                            <summary className="cursor-pointer py-3 text-[#1b61c9] underline">
-                              Ver evidências
-                            </summary>
-                            {row.status === "candidate" && (
-                              <p className="mb-2 text-amber-900">
-                                Correspondência não confirmada.
-                              </p>
-                            )}
-                            <p className="font-medium">{row.source}</p>
-                            <p className="pb-3">{row.excerpt}</p>
-                          </details>
+                          <EvidenceDialog row={row} />
                         ) : (
                           row.error || "Aguardando análise"
                         )}
-                      </td>
-                      <td className="p-3">
+                      </TableCell>
+                      <TableCell className="p-3 max-lg:justify-self-end max-[360px]:col-span-2 max-[360px]:justify-self-start">
                         {row.status === "failed" ||
                         row.status === "candidate" ? (
                           <Button
@@ -198,16 +220,16 @@ export function EnrichmentPage({ service = demoService }) {
                             {busy === row.code ? "Enviando…" : "Reprocessar"}
                           </Button>
                         ) : (
-                          "—"
+                          <span className="max-lg:hidden">—</span>
                         )}
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             </div>
             {!matches.length && (
-              <p className="py-6 text-center text-muted">
+              <p className="py-6 text-center text-muted-foreground">
                 Nenhum produto corresponde aos filtros.
               </p>
             )}

@@ -1,95 +1,171 @@
+import {
+  flexRender,
+  getCoreRowModel,
+  getSortedRowModel,
+  useReactTable,
+} from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { formatNumber, formatPrice } from "../../shared/format.js";
 import { Availability, ProductIcon } from "../../shared/Product.jsx";
 
 const columns = [
-  { key: "name", label: "Produto", style: "text-left" },
-  { key: "code", label: "Código", style: "hidden text-left md:table-cell" },
-  { key: "price", label: "Preço", style: "text-right" },
   {
-    key: "quantity",
-    label: "Estoque",
-    style: "hidden text-right md:table-cell",
+    accessorKey: "name",
+    header: "Produto",
+    enableHiding: false,
+    sortingFn: (a, b) =>
+      a.original.name.localeCompare(b.original.name, "pt-BR"),
+    cell: ({ row }) => (
+      <div className="flex items-center gap-3">
+        <ProductIcon code={row.original.code} />
+        <span>
+          {row.original.name}
+          <small className="block text-xs font-normal text-muted-foreground md:hidden">
+            {row.original.code}
+          </small>
+        </span>
+      </div>
+    ),
+  },
+  {
+    accessorKey: "code",
+    header: "Código",
+    meta: { className: "hidden md:table-cell text-muted-foreground" },
+  },
+  {
+    accessorKey: "price",
+    header: "Preço",
+    meta: { className: "text-right font-medium" },
+    cell: ({ getValue }) => formatPrice(getValue()),
+  },
+  {
+    accessorKey: "quantity",
+    header: "Estoque",
+    meta: {
+      className:
+        "text-right max-md:col-start-2 max-md:row-start-2 max-md:text-muted-foreground",
+    },
+    cell: ({ row }) => (
+      <>
+        {formatNumber(row.original.quantity)} {row.original.unit}
+      </>
+    ),
+  },
+  {
+    id: "status",
+    header: "Status",
+    enableSorting: false,
+    cell: ({ row }) => <Availability quantity={row.original.quantity} />,
+    meta: {
+      className: "max-md:col-start-1 max-md:row-start-2 max-md:pl-15",
+    },
   },
 ];
 
-function SortHeader({ column, sort, onSort }) {
-  const active = sort.key === column.key;
-  const direction = sort.ascending ? "ascending" : "descending";
-  const Icon = !active ? ArrowUpDown : sort.ascending ? ArrowUp : ArrowDown;
+const mobileColumns = { code: false };
+
+export function useProductTable(data) {
+  const mobile = useIsMobile();
+  const [visibility, setVisibility] = useState({});
+  return useReactTable({
+    data,
+    columns,
+    getRowId: (product) => product.code,
+    state: { columnVisibility: mobile ? mobileColumns : visibility },
+    onColumnVisibilityChange: setVisibility,
+    initialState: { sorting: [{ id: "code", desc: false }] },
+    enableSortingRemoval: false,
+    enableMultiSort: false,
+    sortDescFirst: false,
+    getCoreRowModel: getCoreRowModel(),
+    getSortedRowModel: getSortedRowModel(),
+  });
+}
+
+function SortHeader({ column }) {
+  const order = column.getIsSorted();
+  const Icon = !order ? ArrowUpDown : order === "asc" ? ArrowUp : ArrowDown;
   return (
-    <th
-      className={column.style}
+    <TableHead
       scope="col"
-      aria-sort={active ? direction : undefined}
+      className={`text-xs text-muted-foreground ${column.columnDef.meta?.className ?? ""} ${["status", "quantity"].includes(column.id) ? "max-md:hidden" : ""}`}
+      aria-sort={
+        order ? (order === "asc" ? "ascending" : "descending") : undefined
+      }
     >
-      <button
-        className={`inline-flex items-center gap-1.5 text-[13px] hover:text-accent focus-visible:-outline-offset-2 ${active ? "text-accent" : ""}`}
-        type="button"
-        onClick={() => onSort(column.key)}
-      >
-        {column.label} <Icon size={14} />
-      </button>
-    </th>
+      {column.getCanSort() ? (
+        <Button
+          variant="ghost"
+          size="sm"
+          className={`-mx-2 text-[13px] ${order ? "text-foreground" : ""}`}
+          onClick={column.getToggleSortingHandler()}
+        >
+          {column.columnDef.header} <Icon className="size-3.5" />
+        </Button>
+      ) : (
+        column.columnDef.header
+      )}
+    </TableHead>
   );
 }
 
-function ProductRow({ product }) {
+export function ProductTable({ table }) {
   return (
-    <tr className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 border-t border-rule py-3 hover:bg-tint/50 md:table-row">
-      <th scope="row" className="font-medium md:w-2/5">
-        <div className="flex items-center gap-2.5 md:gap-3.5">
-          <ProductIcon code={product.code} />
-          <span>
-            {product.name}
-            <small className="block text-xs font-normal text-muted md:hidden">
-              {product.code}
-            </small>
-          </span>
-        </div>
-      </th>
-      <td className="hidden text-muted md:table-cell">{product.code}</td>
-      <td className="font-semibold text-right whitespace-nowrap">
-        {formatPrice(product.price)}
-      </td>
-      <td className="col-start-2 row-start-2 font-semibold text-right whitespace-nowrap max-md:text-muted">
-        {formatNumber(product.quantity)} {product.unit}
-      </td>
-      <td className="col-start-1 row-start-2 max-md:pl-13">
-        <Availability quantity={product.quantity} />
-      </td>
-    </tr>
-  );
-}
-
-export function ProductTable({ products, sort, onSort }) {
-  return (
-    <div className="panel overflow-x-auto max-md:px-2">
-      <table
-        className="w-full text-left text-[13px] tabular-nums md:min-w-[650px] md:text-sm"
+    <div className="panel overflow-hidden">
+      <Table
         aria-label="Catálogo de estoque"
+        className="text-left tabular-nums max-md:text-[13px] [&_th]:px-3 md:[&_td]:px-4 md:[&_th]:px-4"
       >
-        <thead className="bg-soft text-[13px] text-muted [&_th]:font-medium md:[&_th]:px-4 lg:[&_th]:px-6">
-          <tr className="max-md:flex max-md:justify-between max-md:px-1">
-            {columns.map((column) => (
-              <SortHeader
-                key={column.key}
-                column={column}
-                sort={sort}
-                onSort={onSort}
-              />
+        <TableHeader className="bg-muted/70">
+          <TableRow className="max-md:flex max-md:justify-between">
+            {table.getVisibleLeafColumns().map((column) => (
+              <SortHeader column={column} key={column.id} />
             ))}
-            <th scope="col" className="hidden md:table-cell">
-              Status
-            </th>
-          </tr>
-        </thead>
-        <tbody className="md:[&_:is(td,th)]:px-4 md:[&_:is(td,th)]:py-3 lg:[&_:is(td,th)]:px-6">
-          {products.map((product) => (
-            <ProductRow product={product} key={product.code} />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {table.getRowModel().rows.map((row) => (
+            <TableRow
+              key={row.id}
+              className="max-md:grid max-md:grid-cols-[1fr_auto] max-md:items-center max-md:gap-y-1 max-md:py-3"
+            >
+              {row.getVisibleCells().map((cell) => {
+                const content = flexRender(
+                  cell.column.columnDef.cell,
+                  cell.getContext(),
+                );
+                return cell.column.id === "name" ? (
+                  <TableHead
+                    key={cell.id}
+                    scope="row"
+                    className="h-auto py-0 whitespace-normal md:py-3"
+                  >
+                    {content}
+                  </TableHead>
+                ) : (
+                  <TableCell
+                    key={cell.id}
+                    className={`max-md:py-0 ${cell.column.columnDef.meta?.className ?? ""}`}
+                  >
+                    {content}
+                  </TableCell>
+                );
+              })}
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }

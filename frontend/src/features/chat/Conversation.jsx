@@ -1,8 +1,8 @@
 import { ArrowDown } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { formatNumber, formatPrice } from "../../shared/format.js";
 import { Availability, ProductIcon } from "../../shared/Product.jsx";
-import { Button } from "../../shared/ui/Button.jsx";
 
 function ProductAnswer({ matches, snapshotDate }) {
   if (!matches.length)
@@ -19,19 +19,19 @@ function ProductAnswer({ matches, snapshotDate }) {
         {matches.map((product) => (
           <li
             key={product.code}
-            className="flex items-center gap-2.5 rounded-xl border border-rule bg-white p-3 sm:gap-3.5 sm:p-4"
+            className="flex items-center gap-2.5 max-sm:flex-wrap rounded-xl border border-border bg-white p-3 sm:gap-3.5 sm:p-4"
           >
             <ProductIcon code={product.code} />
             <div>
               <h3 className="text-sm font-[550] sm:text-[15px]">
                 {product.name}
               </h3>
-              <p className="mt-1 text-[13px] text-muted">
+              <p className="mt-1 text-[13px] text-muted-foreground">
                 Cód. {product.code} · {formatNumber(product.quantity)}{" "}
                 {product.unit}
               </p>
             </div>
-            <div className="ml-auto grid shrink-0 justify-items-end gap-1 tabular-nums">
+            <div className="ml-auto grid max-sm:flex max-sm:w-full max-sm:items-center max-sm:justify-between shrink-0 justify-items-end gap-1 tabular-nums">
               <strong className="text-sm font-[550] sm:text-base">
                 {formatPrice(product.price)}
               </strong>
@@ -40,7 +40,7 @@ function ProductAnswer({ matches, snapshotDate }) {
           </li>
         ))}
       </ul>
-      <p className="text-[13px] text-muted">
+      <p className="text-[13px] text-muted-foreground">
         Balanço de exemplo: {snapshotDate}
       </p>
     </>
@@ -75,7 +75,7 @@ export function Conversation({ turns, snapshotDate }) {
             key={id}
             className="mx-auto max-w-[660px] pt-6 pb-3 wrap-anywhere last:pb-6"
           >
-            <h2 className="mb-5 ml-auto w-fit max-w-[86%] rounded-[18px] rounded-br-sm bg-tint px-4.5 py-3 text-base font-normal tracking-normal whitespace-pre-wrap text-[#0b383a]">
+            <h2 className="mb-5 ml-auto w-fit max-w-[86%] rounded-[18px] rounded-br-sm bg-secondary px-4.5 py-3 text-base font-normal tracking-normal whitespace-pre-wrap text-foreground">
               {question}
             </h2>
             <ProductAnswer matches={matches} snapshotDate={snapshotDate} />

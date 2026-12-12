@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { searchText } from "../../shared/format.js";
 
 const availabilityFilters = [
@@ -18,21 +18,18 @@ const availabilityFilters = [
 export function useCatalog(products) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState(availabilityFilters[0]);
-  const [sort, setSort] = useState({ key: "code", ascending: true });
   const search = searchText(query);
-  const results = products.filter((product) =>
-    searchText(`${product.code} ${product.name}`).includes(search),
+  const results = useMemo(
+    () =>
+      products.filter((product) =>
+        searchText(`${product.code} ${product.name}`).includes(search),
+      ),
+    [products, search],
   );
-  const matches = results.filter(filter.accepts).sort((a, b) => {
-    const x = a[sort.key];
-    const y = b[sort.key];
-    const order = typeof x === "string" ? x.localeCompare(y, "pt-BR") : x - y;
-    return sort.ascending ? order : -order;
-  });
-
-  function sortBy(key) {
-    setSort({ key, ascending: sort.key !== key || !sort.ascending });
-  }
+  const matches = useMemo(
+    () => results.filter(filter.accepts),
+    [results, filter],
+  );
 
   function reset() {
     setQuery("");
@@ -43,8 +40,17 @@ export function useCatalog(products) {
     id: option.id,
     label: option.label,
     count: results.filter(option.accepts).length,
-    selected: filter === option,
-    select: () => setFilter(option),
   }));
-  return { query, setQuery, filters, matches, sort, sortBy, reset };
+  function selectFilter(id) {
+    setFilter(availabilityFilters.find((option) => option.id === id));
+  }
+  return {
+    query,
+    setQuery,
+    filters,
+    matches,
+    selected: filter.id,
+    selectFilter,
+    reset,
+  };
 }

@@ -13,7 +13,7 @@ const suggestions = [
   { question: "Quanto custa a fita veda rosca?", code: "001024" },
 ];
 
-export function ChatPage() {
+export function ChatPage({ historyContainer }) {
   const input = useRef(null);
   const { threads, active, draft, setDraft, openThread, startThread, send } =
     useChat(findDemoProducts);
@@ -31,8 +31,9 @@ export function ChatPage() {
   }
 
   return (
-    <main className="flex h-full flex-col bg-gradient-to-b from-blue-50 via-white to-white text-ink md:flex-row">
+    <main className="flex h-full flex-col bg-background">
       <ChatHistory
+        container={historyContainer}
         threads={threads}
         activeId={active?.id}
         onOpen={selectThread}
@@ -42,23 +43,23 @@ export function ChatPage() {
         className={`flex min-h-0 min-w-0 flex-1 flex-col ${hasTurns ? "pb-3 md:pb-6" : "overflow-auto pt-8 pb-[clamp(32px,11vh,120px)]"}`}
       >
         {hasTurns ? (
-          <header className="mx-auto flex w-[min(660px,100%-32px)] items-center justify-between gap-2 border-b border-rule py-3 md:py-5 [@media(max-height:520px)]:sr-only">
+          <header className="mx-auto flex w-[min(660px,100%-32px)] items-center justify-between gap-2 border-b border-border py-3 md:py-5 [@media(max-height:520px)]:sr-only">
             <h1 className="text-[17px] font-medium tracking-tight">
               Chat de balcão
             </h1>
-            <p className="text-xs text-muted">Catálogo de exemplo</p>
+            <p className="text-xs text-muted-foreground">Catálogo de exemplo</p>
           </header>
         ) : (
           <header className="mt-auto mb-6 px-4 text-center">
             <MessagesSquare
-              className="mx-auto mb-5 rounded-2xl bg-accent p-3 text-white shadow-lg shadow-blue-200"
-              size={56}
+              className="mx-auto mb-5 text-primary"
+              size={34}
               strokeWidth={1.6}
             />
             <h1 className="text-[clamp(28px,3vw,36px)] font-medium">
               O que você procura?
             </h1>
-            <p className="mt-2.5 text-[15px] text-muted">
+            <p className="mt-2.5 text-[15px] text-muted-foreground">
               Consulte preços e disponibilidade no catálogo de exemplo.
             </p>
           </header>
@@ -77,14 +78,17 @@ export function ChatPage() {
           <div className="mx-auto mt-5 mb-auto grid w-[min(660px,100%-32px)] gap-2 md:grid-cols-2 md:gap-3">
             {suggestions.map(({ question, code }) => (
               <button
-                className="flex items-center gap-2.5 rounded-xl border border-rule bg-white shadow-xs px-3 py-2 text-left hover:bg-tint md:py-3"
+                className="flex items-center gap-2.5 rounded-xl border border-border bg-card text-sm px-3 py-2 text-left hover:bg-muted md:py-3"
                 key={code}
                 type="button"
                 onClick={() => handleSend(question)}
               >
                 <ProductIcon code={code} />
                 <span>{question}</span>
-                <ArrowUpRight className="ml-auto text-muted" size={16} />
+                <ArrowUpRight
+                  className="ml-auto text-muted-foreground"
+                  size={16}
+                />
               </button>
             ))}
           </div>
