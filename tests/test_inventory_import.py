@@ -4,6 +4,7 @@ import pytest
 import xlwt
 
 from backend.ingestion import inventory_xls as inventory
+from backend.ingestion.gtin_audit import classify
 from backend.ingestion.inventory_xls import InventoryImportError, read_inventory_xls
 
 HEADERS = ("procod", "prodes", "prouni", "propdv", "qtde", "loja", "proref")
@@ -116,3 +117,71 @@ def test_rejects_oversized_workbook(write_inventory, monkeypatch):
     monkeypatch.setattr(inventory, "MAX_FILE_BYTES", 128)
     with pytest.raises(InventoryImportError, match="size limit"):
         read_inventory_xls(path)
+
+
+@pytest.mark.parametrize(
+    ("code", "ref", "status"),
+    [
+        ("4006381333931", "04006381333931", "agreement"),
+        ("4006381333931", "7894900011517", "conflict"),
+        ("4006381333931", "internal", "procod_only"),
+        ("00123", "7894900011517", "proref_only"),
+        ("00123", "0000000000000", "neither"),
+    ],
+)
+def test_audit_alone_does_not_authorize_other_ranges(
+    write_inventory, code, ref, status
+):
+    (row,) = read_inventory_xls(write_inventory([(code, *VALID_ROW[1:-1], ref)]))
+    assert classify(row) == status
+    assert row.gtin is None
+
+
+@pytest.mark.parametrize("bad", ["4006381333930", "00000000", "123", 4006381333931])
+def test_invalid_explicit_identifier_rejected(write_inventory, bad):
+    with pytest.raises(InventoryImportError, match="Row 2"):
+        read_inventory_xls(
+            write_inventory([(*VALID_ROW, bad)], headers=(*HEADERS, "gtin"))
+        )
+
+
+def test_missing_and_blank_gtins_have_distinct_meanings(write_inventory):
+    (row,) = read_inventory_xls(write_inventory([VALID_ROW]))
+    assert row.resolved_gtin("4006381333931", "Arruela") == "4006381333931"
+    assert row.resolved_gtin("4006381333931", "Different") is None
+    (blank,) = read_inventory_xls(
+        write_inventory([VALID_ROW], headers=(*HEADERS, "gtin"))
+    )
+    assert blank.resolved_gtin("4006381333931", "Arruela") is None
+
+
+@pytest.mark.parametrize(
+    ("code", "ref", "eligible"),
+    [
+        ("7891040004416", "26227", True),
+        ("7891040105502", "07891040105502", True),
+        ("7909075000966", "", True),
+        ("7891040004416", "7891040105502", False),
+        ("7891040004417", "", False),
+        ("0000000000192", "0000000000192", False),
+        ("1000000055511", "", False),
+    ],
+)
+def test_infer_erp_barcode_only_for_eligible_rows(write_inventory, code, ref, eligible):
+    (row,) = read_inventory_xls(write_inventory([(code, *VALID_ROW[1:-1], ref)]))
+    assert row.internal_code == code
+    assert row.gtin == (code if eligible else None)
+    assert row.resolved_gtin(None, "Arruela") == row.gtin
+    assert row.resolved_gtin("4006381333931", "Arruela") == "4006381333931"
+
+
+@pytest.mark.parametrize("explicit", [None, "4006381333931"])
+def test_explicit_column_overrides_erp_inference(write_inventory, explicit):
+    (row,) = read_inventory_xls(
+        write_inventory(
+            [("7891040004416", *VALID_ROW[1:-1], "", explicit)],
+            headers=(*HEADERS, "gtin"),
+        )
+    )
+    assert row.gtin == explicit
+    assert row.resolved_gtin("7891040004416", "Arruela") == explicit

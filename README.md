@@ -53,7 +53,13 @@ export UV_PROJECT_ENVIRONMENT=.worktools/venv
 uv run --locked python -m backend.ingestion.inventory_xls data/imports/balanco.xls
 ```
 
-The command validates a single-sheet, single-store `.xls` and prints row counts without writing to the catalog. The fields retained are `procod` (internal code), `prodes` (original description), `prouni` (optional unit), `propdv` (sale price), and `qtde` (quantity). `loja` guards against mixing store exports. A GTIN source has not been confirmed. Zero and negative quantities are retained as unavailable; blank quantities are rejected. Confirm that the export is complete and `procod` is stable across exports before applying a snapshot.
+The command validates a single-sheet, single-store `.xls` and prints row counts without writing to the catalog. The fields retained are `procod` (internal code), `prodes` (original description), `prouni` (optional unit), `propdv` (sale price), and `qtde` (quantity). `loja` guards against mixing store exports. An optional text column named `gtin` supplies public identifiers. Zero and negative quantities are retained as unavailable; blank quantities are rejected. Confirm that the export is complete and `procod` is stable across exports before applying a snapshot.
+
+### Audit GTIN candidates
+
+Run `uv run --locked python -m backend.ingestion.gtin_audit data/imports/balanco.xls` to compare checksum-valid text in `procod` and `proref` locally. Add `--report .worktools/gtin-audit.json` to create a new private report in an existing directory. The comparison pads identifiers to 14 digits. Agreement does not prove assignment. The store uses `procod` for both manufacturer barcodes and internal codes. Without an explicit `gtin` column, new or unidentified products can use a checksum-valid 13-digit `procod` starting with `789` or `790` unless a valid `proref` disagrees. This conservative filter reflects the current export. It can miss other valid barcodes and cannot guarantee assignment. The worker may query inferred GTINs publicly. Never use `proref` alone as a search identifier.
+
+Only supply the optional `gtin` column from a trusted barcode export. Keep leading zeros as text. Nonempty values must pass the GTIN-8, -12, -13 or -14 checksum. A blank cell in this column clears the stored GTIN. Without this column, an existing GTIN takes precedence on an unchanged description. A changed description triggers fresh inference. Changing the identifier invalidates enrichment and schedules active products again. Regenerate pending previews after deploying this change because the catalog digest now includes GTINs.
 
 ### Preview catalog changes
 
@@ -99,6 +105,10 @@ URLs. The worker discards identity mismatches and prefers confirmed matches over
 uncertain ones. A `ready` job holds one `candidate` with the source URL, title,
 Markdown, identity verdict, provisional attributes and conflicting field names.
 Each attribute retains its source line. Ambiguous measurements are omitted.
+For an explicit match in a two-column barcode table or adjacent barcode/measurement
+rows, only the matched table or row is kept as evidence. Variant rows support
+voltage, power and volume. Ambiguous multi-code pages provide no attributes.
+A confirmed match is a rule-based decision and still requires review.
 The candidate stays on the job for review; product knowledge remains pending.
 Treat all candidate text as untrusted data.
 

@@ -98,3 +98,48 @@ def test_only_valid_labeled_gtins_are_decisive():
     assert verify_identity("Bomba", "4006381333930", page) == "uncertain"
     unlabeled = _page("Ficha técnica", "Pedido: 4006381333931")
     assert verify_identity("Bomba", "4006381333931", unlabeled) == "uncertain"
+
+
+def test_storefront_noise_does_not_supply_models():
+    page = _page(
+        "Chave ajustável 10 pol Vonder",
+        """
+### Adicionar ao seu pedido
+# Chave ajustável 10" Vonder
+[Visite a loja](https://example.org/AX12?ref=AB123)
+4,7 de 5 estrelas
+Em até 12x
+Cupom R$20 : PROMO20
+### Política de devolução
+""",
+    )
+    assert verify_identity('Chave ajustável 10" [Vonder]', None, page) == "confirmed"
+
+
+@pytest.mark.parametrize(
+    "conflict", ["[127 V](https://example.org)", "Modelo: AX13", "Escolha a voltagem"]
+)
+def test_visible_conflicts_survive_storefront_cleanup(conflict):
+    page = _page(
+        "Bomba AX12 220V",
+        f"# Bomba AX12 220V\n{conflict}\n## Produtos relacionados\nAX14",
+    )
+    assert verify_identity("Bomba AX12 220V", None, page) == "uncertain"
+
+
+def test_labeled_gtin_distinguishes_otherwise_similar_products():
+    page = _page("Produto", "EAN: 4006381333931")
+    assert verify_identity("Produto", "4006381333931", page) == "confirmed"
+    assert verify_identity("Produto", "7894900011517", page) == "mismatch"
+    reference = _page("Produto", "Ref: 4006381333931-9926")
+    assert verify_identity("Produto", "4006381333931", reference) == "uncertain"
+
+
+def test_related_section_is_scoped_only_after_a_product_heading():
+    title = "Bomba AX12 220 V"
+    related = "## Produtos relacionados\n# Bomba AX13 127 V"
+    assert verify_identity(title, None, _page(title, related)) == "uncertain"
+    assert (
+        verify_identity(title, None, _page(title, f"# {title}\n{related}"))
+        == "confirmed"
+    )

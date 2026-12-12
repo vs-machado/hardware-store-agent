@@ -2,9 +2,12 @@
 
 import re
 import unicodedata
+from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal
 
+from backend.enrichment.content import VARIANT_ROW, product_lines
+from backend.gtin import canonical_gtin
 from backend.scraping.crawl import CrawlResult
 
 _NUMBER = r"\d{1,12}(?:\.\d{1,8})?"
@@ -31,6 +34,9 @@ _MULTIPLE = re.compile(
 )
 _LISTING = re.compile(r"^ *(?:[-*+] |\d+[.)] |\||\[)", re.MULTILINE)
 _SECTION_TITLES = {
+    "adicionar ao seu pedido",
+    "politica de devolucao",
+    "deixe seu comentario e sua avaliacao",
     "aplicacoes",
     "caracteristicas",
     "caracteristicas tecnicas",
@@ -46,18 +52,12 @@ _SECTION_TITLES = {
 
 
 def _normalize(value: str) -> str:
+    value = value.replace('\\"', '"')
     value = unicodedata.normalize("NFD", value.casefold())
     value = "".join(c for c in value if not unicodedata.combining(c))
     value = re.sub(r"(?<=\d),(?=\d)", ".", value.replace("×", "x"))
     value = re.sub(r'(?<=\d) *["″”]', " pol ", value)
     return re.sub(r"[^\S\n]+", " ", value)
-
-
-def _gtin(value: str) -> str | None:
-    if len(value) not in (8, 12, 13, 14) or not value.isascii() or not value.isdigit():
-        return None
-    total = sum(int(d) * (3 if i % 2 else 1) for i, d in enumerate(reversed(value)))
-    return value.zfill(14) if total and total % 10 == 0 else None
 
 
 def _features(value: str) -> tuple[set[str], dict[str, set[str]]]:
@@ -74,6 +74,14 @@ def _features(value: str) -> tuple[set[str], dict[str, set[str]]]:
         return " "
 
     def collect_model(match: re.Match[str]) -> str:
+        # Portuguese prepositions before counts and installments are not model prefixes.
+        if re.match(r"(?:de|em|ate|o|com) ", match.group()):
+            return match.group()
+        if re.search(
+            r"cupom(?: r\$[0-9]+)? *: $",
+            value[max(0, match.start() - 30) : match.start()],
+        ):
+            return match.group()
         code = re.sub(r"[ -]", "", match.group())
         variants.setdefault("model", set()).add(code)
         return " "
@@ -86,36 +94,160 @@ def _features(value: str) -> tuple[set[str], dict[str, set[str]]]:
     return words, variants
 
 
-def verify_identity(
+Verdict = Literal["confirmed", "mismatch", "uncertain"]
+Features = dict[str, set[str]]
+
+
+@dataclass(frozen=True)
+class IdentityDecision:
+    """Restrict attribute extraction to the matched evidence when scope is known.
+
+    None permits the ordinary product body. An empty string prohibits extraction.
+    """
+
+    verdict: Verdict
+    evidence: str | None = None
+
+
+def _conflicts(required: Features, observed: Features) -> bool:
+    return any(
+        k in observed and observed[k] != values for k, values in required.items()
+    )
+
+
+def _variant_rows(
+    lines: list[str], expected: str, required: Features
+) -> IdentityDecision:
+    """Require adjacent, unambiguous barcode rows sharing one measurement type."""
+    uncertain = IdentityDecision("uncertain", "")
+    matched = []
+    kinds = set()
+    seen = set()
+    positions = []
+    for index, line in enumerate(lines):
+        if not _GTIN.search(_normalize(line)):
+            continue
+        row = VARIANT_ROW.fullmatch(line.strip())
+        if not row or not (code := canonical_gtin(row[1])):
+            return uncertain
+        if code in seen:
+            return uncertain
+        seen.add(code)
+        _, specs = _features(_normalize(row[2]))
+        kinds.update(specs)
+        positions.append(index)
+        if code == expected:
+            matched.append((line, specs))
+    if len(matched) != 1 or len(kinds) != 1 or len(positions) < 2:
+        return uncertain
+    if positions[-1] - positions[0] + 1 != len(positions):
+        return uncertain
+    line, specs = matched[0]
+    if _conflicts(required, specs):
+        return IdentityDecision("mismatch", "")
+    return IdentityDecision("confirmed", line)
+
+
+def _barcode_table(lines: list[str], expected: str) -> str | None:
+    """Return one matching table, an empty string for ambiguity, or None if absent."""
+    tables = set()
+    block = []
+    matches = False
+    for line in [*lines, ""]:
+        if re.fullmatch(r" *\|[^|]+\|[^|]+\| *", line):
+            block.append(line)
+            label, value = line.strip().strip("|").split("|")
+            if label.strip().casefold() in {"ean", "gtin", "upc"}:
+                if canonical_gtin(value.strip()) != expected:
+                    return ""
+                matches = True
+            continue
+        if matches:
+            tables.add("\n".join(block))
+        block = []
+        matches = False
+    if not tables:
+        return None
+    return tables.pop() if len(tables) == 1 else ""
+
+
+def assess_identity(
     description: str, gtin: str | None, page: CrawlResult
-) -> Literal["confirmed", "mismatch", "uncertain"]:
-    """Require a single coherent identity; never assemble a match across listings."""
-    expected = _gtin((gtin or "").strip())
+) -> IdentityDecision:
+    """Select barcode evidence before applying conservative whole-page rules."""
+    expected = canonical_gtin((gtin or "").strip())
     title = _normalize(page.title)
-    body = _normalize(page.markdown)
+    pairs = list(product_lines(page.markdown))
+    body = _normalize("\n".join(text for _, text in pairs))
     text = f"{title}\n{body}"
-    codes = {code for raw in _GTIN.findall(text) if (code := _gtin(raw))}
+    codes = {code for raw in _GTIN.findall(text) if (code := canonical_gtin(raw))}
+    words, required = _features(_normalize(description))
+    if expected and expected in codes:
+        lines = [line for line, _ in pairs]
+        table = _barcode_table(lines, expected) if len(codes) == 1 else None
+        if len(codes) > 1 or table is not None:
+            names, title_specs = _features(title)
+            if (
+                not words
+                or not words <= names
+                or _MULTIPLE.search(text)
+                or len(re.findall(r"^ *# +", body, re.MULTILINE)) > 1
+                or any(len(v) != 1 for v in required.values())
+                or _conflicts(required, title_specs)
+            ):
+                return IdentityDecision("uncertain", "")
+            if len(codes) > 1:
+                return _variant_rows(lines, expected, required)
+            _, observed = _features(text)
+            if (
+                table
+                and required
+                and required.keys() <= title_specs.keys()
+                and not _conflicts(required, observed)
+            ):
+                return IdentityDecision("confirmed", table)
+            return IdentityDecision("uncertain", "")
+    elif len(codes) > 1:
+        return IdentityDecision("uncertain", "")
+
+    verdict = _whole_page(title, body, words, required, expected, codes)
+    return IdentityDecision(verdict)
+
+
+def verify_identity(description: str, gtin: str | None, page: CrawlResult) -> Verdict:
+    """Return the verdict alone for callers that do not extract attributes."""
+    return assess_identity(description, gtin, page).verdict
+
+
+def _whole_page(
+    title: str,
+    body: str,
+    words: set[str],
+    required: Features,
+    expected: str | None,
+    codes: set[str],
+) -> Verdict:
+    text = f"{title}\n{body}"
     # Only ignore standalone section labels; a suffix may name another variant.
     headings = [
         heading
         for heading in re.findall(r"^ *#{1,3} +(.+)$", body, re.MULTILINE)
-        if heading.strip(" :*#") not in _SECTION_TITLES
+        if heading.strip(" :*#") and heading.strip(" :*#") not in _SECTION_TITLES
     ]
-    if len(codes) > 1 or _MULTIPLE.search(text) or len(headings) > 1:
+    if _MULTIPLE.search(text) or len(headings) > 1:
         return "uncertain"
 
     # Two rows with their own product names can share the exact same specs.
     # Attribute rows such as 'Tensão: 220 V' are not separate listings.
     listings = 0
     for line in body.splitlines():
-        if _LISTING.match(line) and ":" not in line.split("](", 1)[0]:
-            names, specs = _features(line.split("](", 1)[0])
+        if _LISTING.match(line) and ":" not in line:
+            names, specs = _features(line)
             if specs and (names or "model" in specs):
                 listings += 1
                 if listings > 1:
                     return "uncertain"
 
-    words, required = _features(_normalize(description))
     _, observed = _features(text)
     if any(len(values) > 1 for values in (*observed.values(), *required.values())):
         return "uncertain"

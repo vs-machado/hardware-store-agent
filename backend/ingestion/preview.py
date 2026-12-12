@@ -34,7 +34,9 @@ def build_import_preview(
         current = remaining.pop(row.internal_code, None)
         if current is None:
             new += 1
-        elif (
+        elif current.gtin != row.resolved_gtin(
+            current.gtin, current.original_description
+        ) or (
             current.original_description,
             current.unit,
             current.price,
@@ -59,6 +61,7 @@ def _preview_catalog(rows: Iterable[InventoryRow], session: Session) -> ImportCo
         load_only(
             Product.internal_code,
             Product.original_description,
+            Product.gtin,
             Product.unit,
             Product.price,
             Product.quantity,

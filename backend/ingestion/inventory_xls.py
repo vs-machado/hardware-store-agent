@@ -10,6 +10,8 @@ from struct import error as StructError
 import xlrd
 from xlrd.sheet import Cell, Sheet
 
+from backend.gtin import canonical_gtin
+
 REQUIRED_COLUMNS = ("procod", "prodes", "prouni", "propdv", "qtde", "loja")
 MAX_FILE_BYTES = 10 * 1024 * 1024
 
@@ -32,11 +34,32 @@ class InventoryRow:
     unit: str | None
     price: Decimal
     quantity: Decimal
+    gtin: str | None = None
+    has_gtin_column: bool = False
+    reference_candidate: str | None = None
+
+    def resolved_gtin(
+        self, previous: str | None, previous_description: str
+    ) -> str | None:
+        """Prefer explicit identifiers and fill missing ones from eligible ERP barcodes."""
+        if self.has_gtin_column or self.original_description != previous_description:
+            return self.gtin
+        return previous or self.gtin
 
     @property
     def active(self) -> bool:
         """Whether the product has a strictly positive stock quantity."""
         return self.quantity > 0
+
+
+def _erp_barcode(code: str, reference: str) -> str | None:
+    """Limit inference from this mixed ERP field to well-represented barcode ranges."""
+    if len(code) != 13 or not code.startswith(("789", "790")):
+        return None
+    key = canonical_gtin(code)
+    if not key or canonical_gtin(reference) not in (None, key):
+        return None
+    return code
 
 
 def _columns(sheet: Sheet) -> dict[str, int]:
@@ -50,6 +73,11 @@ def _columns(sheet: Sheet) -> dict[str, int]:
         if headers.count(name) > 1:
             raise InventoryImportError(f"Duplicate column: {name}.")
         columns[name] = headers.index(name)
+    for name in ("gtin", "proref"):
+        if headers.count(name) > 1:
+            raise InventoryImportError(f"Duplicate column: {name}.")
+        if name in headers:
+            columns[name] = headers.index(name)
     return columns
 
 
@@ -104,10 +132,34 @@ def _rows(sheet: Sheet) -> list[InventoryRow]:
             if price < 0:
                 raise InventoryImportError("propdv cannot be negative.")
             quantity = _number(row["qtde"], "qtde")
+            gtin = None
+            if "gtin" in row and row["gtin"].ctype not in (
+                xlrd.XL_CELL_EMPTY,
+                xlrd.XL_CELL_BLANK,
+            ):
+                gtin = _text(row["gtin"], "gtin").strip()
+                if not canonical_gtin(gtin):
+                    raise InventoryImportError("Invalid GTIN.")
+            ref = row.get("proref")
+            reference = (
+                ref.value.strip() if ref and ref.ctype == xlrd.XL_CELL_TEXT else ""
+            )
+
         except InventoryImportError as exc:
             raise InventoryImportError(f"Row {line}: {exc}") from exc
         seen[code] = line
-        products.append(InventoryRow(code, description, unit, price, quantity))
+        products.append(
+            InventoryRow(
+                code,
+                description,
+                unit,
+                price,
+                quantity,
+                gtin=gtin if "gtin" in row else _erp_barcode(code, reference),
+                has_gtin_column="gtin" in row,
+                reference_candidate=reference if canonical_gtin(reference) else None,
+            )
+        )
     if not products:
         raise InventoryImportError("The worksheet has no inventory rows.")
     return products
