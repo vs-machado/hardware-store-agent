@@ -9,6 +9,7 @@ from typing import Literal
 from backend.enrichment.content import VARIANT_ROW, product_lines
 from backend.gtin import canonical_gtin
 from backend.scraping.crawl import CrawlResult
+from backend.scraping.jsonld import StructuredProduct
 
 _NUMBER = r"\d{1,12}(?:\.\d{1,8})?"
 _SPEC = re.compile(
@@ -102,11 +103,13 @@ Features = dict[str, set[str]]
 class IdentityDecision:
     """Restrict attribute extraction to the matched evidence when scope is known.
 
-    None permits the ordinary product body. An empty string prohibits extraction.
+    None permits the ordinary product body. An empty string suppresses Markdown.
+    A selected structured product supplies its own evidence instead.
     """
 
     verdict: Verdict
     evidence: str | None = None
+    product: StructuredProduct | None = None
 
 
 def _conflicts(required: Features, observed: Features) -> bool:
@@ -171,6 +174,51 @@ def _barcode_table(lines: list[str], expected: str) -> str | None:
     return tables.pop() if len(tables) == 1 else ""
 
 
+def _structured_match(
+    page: CrawlResult,
+    expected: str,
+    words: set[str],
+    required: Features,
+    codes: set[str],
+    body: str,
+) -> IdentityDecision:
+    """Match one explicit GTIN and reject contradictory product or page identities."""
+    uncertain = IdentityDecision("uncertain", "")
+    matches = [p for p in page.products if canonical_gtin(p.gtin) == expected]
+    if not matches:
+        return uncertain if expected in codes else IdentityDecision("mismatch", "")
+    if len(matches) != 1 or (codes and expected not in codes):
+        return uncertain
+    product = matches[0]
+    names, specs = _features(_normalize(product.name + " " + product.brand))
+    if product.model:
+        _, model_specs = _features(_normalize(product.model))
+        for key, values in model_specs.items():
+            specs.setdefault(key, set()).update(values)
+    if not words or not words <= names or any(len(v) != 1 for v in required.values()):
+        return uncertain
+    if _conflicts(required, specs):
+        return uncertain
+    # Visible variant labels can contradict stale structured metadata.
+    for line in body.splitlines():
+        label = line.replace("**", "").strip(" *|")
+        if re.match(
+            r"^(?:tensao|voltagem|potencia|volume|modelo) *[:|]", label
+        ) or line.startswith("# "):
+            _, visible = _features(label)
+            if _conflicts(required, visible) or _conflicts(specs, visible):
+                return uncertain
+        if row := VARIANT_ROW.fullmatch(line.strip()):
+            if canonical_gtin(row[1]) == expected:
+                _, linked = _features(row[2])
+                if _conflicts(required, linked) or _conflicts(specs, linked):
+                    return uncertain
+    _, title_specs = _features(_normalize(page.title))
+    if _conflicts(required, title_specs):
+        return uncertain
+    return IdentityDecision("confirmed", "", product)
+
+
 def assess_identity(
     description: str, gtin: str | None, page: CrawlResult
 ) -> IdentityDecision:
@@ -182,6 +230,8 @@ def assess_identity(
     text = f"{title}\n{body}"
     codes = {code for raw in _GTIN.findall(text) if (code := canonical_gtin(raw))}
     words, required = _features(_normalize(description))
+    if page.products and expected:
+        return _structured_match(page, expected, words, required, codes, body)
     if expected and expected in codes:
         lines = [line for line, _ in pairs]
         table = _barcode_table(lines, expected) if len(codes) == 1 else None

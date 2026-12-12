@@ -104,7 +104,14 @@ JavaScript-only content are unsupported. Each attempt fetches at most three dist
 URLs. The worker discards identity mismatches and prefers confirmed matches over
 uncertain ones. A `ready` job holds one `candidate` with the source URL, title,
 Markdown, identity verdict, provisional attributes and conflicting field names.
-Each attribute retains its source line. Ambiguous measurements are omitted.
+Markdown attributes retain their source lines. Ambiguous measurements are omitted.
+Before removing scripts, the crawler reads inline JSON-LD without executing it or
+resolving external contexts. It examines Product nodes at the root, in graphs
+and in explicit ProductGroup variants. When an expected GTIN is available,
+a unique matching node with compatible product text can provide brand, model,
+material and color. Structured evidence is stored as normalized JSON lines in
+the candidate Markdown field. Do not mix these fields with siblings, offers or
+unscoped page text. Without usable structured identifiers, Markdown rules apply.
 For an explicit match in a two-column barcode table or adjacent barcode/measurement
 rows, only the matched table or row is kept as evidence. Variant rows support
 voltage, power and volume. Ambiguous multi-code pages provide no attributes.

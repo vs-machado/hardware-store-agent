@@ -1,5 +1,6 @@
 """Extract labeled specifications from a single unverified source."""
 
+import json
 import re
 from typing import Literal
 
@@ -7,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from backend.enrichment.content import VARIANT_ROW, product_lines
 from backend.scraping.crawl import CrawlResult
+from backend.scraping.jsonld import StructuredProduct
 
 _LABELS = {
     "marca": "brand",
@@ -40,7 +42,7 @@ _MEASURE = re.compile(r"([0-9]{1,8}(?:,[0-9]{1,5}|\.[0-9]{1,2})?)\s*([a-z²2]+)"
 
 
 class Evidence(BaseModel):
-    """Keep the original Markdown line alongside a normalized value and unit."""
+    """Keep a Markdown line or normalized JSON excerpt with each provisional fact."""
 
     model_config = ConfigDict(extra="forbid", frozen=True)
     value: str | float
@@ -122,4 +124,26 @@ def extract(
         identity=identity,
         attributes=attributes,
         conflicts=sorted(conflicts),
+    )
+
+
+def extract_structured(page: CrawlResult, product: StructuredProduct) -> Candidate:
+    """Keep only the selected product's normalized JSON fields as provisional evidence."""
+    facts = {}
+    lines = []
+    for key in ("name", "gtin", "brand", "model", "color", "material"):
+        value = getattr(product, key)
+        if not value:
+            continue
+        line = json.dumps({key: value}, ensure_ascii=False)
+        lines.append(line)
+        if key not in ("name", "gtin") and len(line) <= 300:
+            facts[key] = Evidence(value=value, excerpt=line)
+    return Candidate(
+        url=page.url,
+        title=product.name,
+        markdown="\n".join(lines),
+        identity="confirmed",
+        attributes=facts,
+        conflicts=[],
     )

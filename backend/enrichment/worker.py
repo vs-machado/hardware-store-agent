@@ -11,7 +11,7 @@ from urllib.parse import urlsplit
 import httpx
 
 from backend.db import SessionFactory
-from backend.enrichment.extraction import Candidate, extract
+from backend.enrichment.extraction import Candidate, extract, extract_structured
 from backend.enrichment.identity import assess_identity
 from backend.enrichment.jobs import Claim, claim, finish
 from backend.gtin import canonical_gtin
@@ -64,6 +64,8 @@ async def discover(job: Claim, queries: list[str]) -> Candidate:
         ):
             continue
         decision = assess_identity(job.original_description, job.gtin, page)
+        if decision.product is not None:
+            return extract_structured(page, decision.product)
         identity = decision.verdict
         if decision.evidence is not None:
             page = replace(page, markdown=decision.evidence)
