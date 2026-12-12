@@ -1,14 +1,19 @@
-"""Expose the development-only inventory preview endpoint."""
+"""Expose administrator endpoints for previewing and applying inventory."""
 
-from fastapi import APIRouter, HTTPException, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from pydantic import PositiveInt
 from starlette.concurrency import run_in_threadpool
 
 from backend.ingestion.inventory_xls import MAX_FILE_BYTES
-from backend.ingestion.preview import preview_workbook
-from backend.schemas.inventory import ImportCounts
+from backend.routes.auth import require_admin
+from backend.schemas.inventory import ImportConfirmation, ImportPreview, ImportRunRead
+from backend.services.inventory import apply_import, create_import, read_import
 
 router = APIRouter(prefix="/admin/imports", tags=["inventory"])
 _XLS_MEDIA_TYPE = "application/vnd.ms-excel"
+_AdminId = Annotated[int, Depends(require_admin)]
 
 
 @router.post(
@@ -22,8 +27,10 @@ _XLS_MEDIA_TYPE = "application/vnd.ms-excel"
         }
     },
 )
-async def preview_inventory(request: Request) -> ImportCounts:
-    """Return catalog change counts for a raw XLS body of at most 10 MiB."""
+async def preview_inventory(
+    request: Request, user_id: _AdminId, filename: Annotated[str, Query(max_length=255)]
+) -> ImportPreview:
+    """Stage an XLS body of at most 10 MiB and return its preview ID and counts."""
     media_type = request.headers.get("content-type", "").split(";", 1)[0].lower()
     if media_type != _XLS_MEDIA_TYPE:
         raise HTTPException(415, f"Expected {_XLS_MEDIA_TYPE}.")
@@ -34,4 +41,18 @@ async def preview_inventory(request: Request) -> ImportCounts:
             raise HTTPException(413, "The workbook exceeds 10 MiB.")
         contents.extend(chunk)
 
-    return await run_in_threadpool(preview_workbook, bytes(contents))
+    return await run_in_threadpool(create_import, bytes(contents), filename, user_id)
+
+
+@router.get("/{run_id}")
+def get_import_status(run_id: PositiveInt, user_id: _AdminId) -> ImportRunRead:
+    """Return the status of the administrator's import."""
+    return read_import(run_id, user_id)
+
+
+@router.post("/{run_id}/apply")
+def confirm_inventory(
+    run_id: PositiveInt, confirmation: ImportConfirmation, user_id: _AdminId
+) -> ImportRunRead:
+    """Apply the administrator's reviewed snapshot after explicit confirmation."""
+    return apply_import(run_id, user_id, confirmed=confirmation.confirmed)

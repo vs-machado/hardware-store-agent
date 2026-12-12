@@ -72,11 +72,14 @@ The preview prints counts for new, updated, and missing products and for incomin
 After applying the database migrations, start the API and Vite in separate terminals:
 
 ```sh
+docker compose run --rm backend python -m backend.services.auth admin
 docker compose run --rm --service-ports backend uvicorn backend.main:app --host 0.0.0.0
 npm --prefix frontend run dev
 ```
 
-Use the address printed by Vite. The browser uploads raw `.xls` bytes to `POST /admin/imports/preview` with `Content-Type: application/vnd.ms-excel`. The API accepts up to 10 MiB and returns the preview counts. This route is for local development: Compose binds port 8000 to loopback, and the route has no administrator authentication or apply operation yet.
+Use the address printed by Vite and sign in with the administrator credentials. `POST /admin/imports/preview?filename=balanco.xls` accepts raw `.xls` bytes with `Content-Type: application/vnd.ms-excel` (up to 10 MiB) and returns the import ID and counts. `GET /admin/imports/{id}` returns status, and `POST /admin/imports/{id}/apply` accepts `{"confirmed": true}`. Applying the same import ID again returns its previous result. If the inventory changed since the preview, upload the file again.
+
+The API currently uses HTTP Basic with Argon2id password hashes. Compose publishes it on loopback for local development. Use HTTPS and production authentication protections before making it remotely accessible. Stage uploads in the `inventory_uploads` volume. Run `docker compose run --rm backend python -m backend.services.inventory` periodically to remove unconfirmed uploads after 24 hours.
 
 ## Lint and format
 
@@ -104,4 +107,4 @@ The frontend check runs Biome's lint, formatting, and import organization checks
 
 GitHub Actions runs Ruff and Biome in parallel on every push and pull request. The CI jobs check the full project rather than only staged files.
 
-Backend tests run on pull requests and pushes to the default branch. Run them locally with `uv run --locked python -m pytest` after setting `UV_PROJECT_ENVIRONMENT` as above. The tests generate synthetic `.xls` files. Add new tests alongside the features they cover; longer end-to-end checks and checks against real external services can run on a schedule or manually.
+Backend tests run on pull requests and pushes to the default branch. Run them locally with `uv run --locked python -m pytest` after setting `UV_PROJECT_ENVIRONMENT` as above. Tests generate synthetic `.xls` files. To also run the transaction tests locally, set `TEST_POSTGRES_DSN` to a disposable PostgreSQL database with the Alembic migrations applied. CI starts and migrates that database automatically.

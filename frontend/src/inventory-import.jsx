@@ -8,18 +8,43 @@ const countLabels = {
   negative_quantity: "Saldo negativo",
 };
 
-const steps = ["Selecionar", "Revisar"];
+const steps = ["Selecionar", "Revisar", "Concluir"];
 const numberFormat = new Intl.NumberFormat("pt-BR");
 
 export function InventoryImport() {
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [authorization, setAuthorization] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
+  const [applied, setApplied] = useState(false);
   const heading = useRef(null);
 
   useEffect(() => {
-    if (preview) heading.current?.focus();
-  }, [preview]);
+    if (preview || applied) heading.current?.focus();
+  }, [preview, applied]);
+
+  function submitCredentials(event) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = new FormData(form);
+    try {
+      setAuthorization(
+        `Basic ${btoa(`${values.get("username")}:${values.get("password")}`)}`,
+      );
+      setError("");
+      form.reset();
+    } catch {
+      setError("Use as credenciais fornecidas pelo administrador.");
+    }
+  }
+
+  function resetPreview() {
+    setPreview(null);
+    setConfirmed(false);
+    setApplied(false);
+    setError("");
+  }
 
   async function selectFile(event) {
     const file = event.currentTarget.files?.[0];
@@ -36,12 +61,19 @@ export function InventoryImport() {
       setError("");
       setLoading(true);
       try {
-        const response = await fetch("/admin/imports/preview", {
+        const query = new URLSearchParams({ filename: file.name });
+        const response = await fetch(`/admin/imports/preview?${query}`, {
           method: "POST",
-          headers: { "Content-Type": "application/vnd.ms-excel" },
+          headers: {
+            Authorization: authorization,
+            "Content-Type": "application/vnd.ms-excel",
+          },
           body: file,
         });
-        if (response.status === 422) {
+        if (response.status === 401 || response.status === 403) {
+          setAuthorization("");
+          setError("Entre com credenciais de administrador.");
+        } else if (response.status === 422) {
           setError(
             "A planilha é inválida. Confira as colunas e os dados do estoque.",
           );
@@ -50,7 +82,8 @@ export function InventoryImport() {
         } else if (!response.ok) {
           setError("Não foi possível consultar o catálogo. Tente novamente.");
         } else {
-          setPreview({ fileName: file.name, counts: await response.json() });
+          const result = await response.json();
+          setPreview({ ...result, fileName: file.name });
         }
       } catch {
         setError("Não foi possível gerar a prévia. Tente novamente.");
@@ -60,7 +93,45 @@ export function InventoryImport() {
     }
   }
 
-  const stepIndex = preview ? 1 : 0;
+  async function confirmImport(event) {
+    event.preventDefault();
+    if (!confirmed || loading || !preview) return;
+    setError("");
+    setLoading(true);
+    try {
+      const response = await fetch(
+        `/admin/imports/${preview.import_run_id}/apply`,
+        {
+          method: "POST",
+          headers: {
+            Authorization: authorization,
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({ confirmed: true }),
+        },
+      );
+      if (response.status === 401 || response.status === 403) {
+        resetPreview();
+        setAuthorization("");
+        setError("Entre novamente com credenciais de administrador.");
+      } else if (response.status === 409 || response.status === 404) {
+        setError(
+          "A prévia não está mais válida. Selecione a planilha novamente.",
+        );
+        setConfirmed(false);
+      } else if (!response.ok) {
+        setError("Não foi possível confirmar a importação. Tente novamente.");
+      } else {
+        setApplied(true);
+      }
+    } catch {
+      setError("Não foi possível confirmar a importação. Tente novamente.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const stepIndex = applied ? 2 : preview ? 1 : 0;
 
   return (
     <main>
@@ -90,7 +161,36 @@ export function InventoryImport() {
       </ol>
 
       <section className="panel" aria-labelledby="step-title">
-        {!preview && (
+        {!authorization && (
+          <form onSubmit={submitCredentials}>
+            <h2 id="step-title">Acesso de administrador</h2>
+            <label htmlFor="import-username">Usuário</label>
+            <input
+              id="import-username"
+              name="username"
+              autoComplete="username"
+              required
+            />
+            <label htmlFor="import-password">Senha</label>
+            <input
+              id="import-password"
+              name="password"
+              type="password"
+              autoComplete="current-password"
+              required
+            />
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
+            <div className="actions">
+              <button type="submit">Continuar</button>
+            </div>
+          </form>
+        )}
+
+        {authorization && !preview && (
           <>
             <h2 id="step-title" ref={heading} tabIndex={-1}>
               Selecione a planilha
@@ -119,8 +219,8 @@ export function InventoryImport() {
           </>
         )}
 
-        {preview && (
-          <>
+        {preview && !applied && (
+          <form onSubmit={confirmImport}>
             <h2 id="step-title" ref={heading} tabIndex={-1}>
               Revise a prévia
             </h2>
@@ -139,16 +239,49 @@ export function InventoryImport() {
               Um produto zerado ou com saldo negativo também pode contar como
               novo ou atualizado.
             </p>
-            <p className="notice">Nenhum dado do catálogo foi alterado.</p>
+            <p className="notice">
+              Produtos ausentes, zerados ou com saldo negativo ficarão
+              indisponíveis.
+            </p>
+            <label className="confirmation">
+              <input
+                type="checkbox"
+                checked={confirmed}
+                disabled={loading}
+                onChange={(event) => setConfirmed(event.currentTarget.checked)}
+              />
+              Confirmo que a planilha representa o estoque completo da loja.
+            </label>
+            {error && (
+              <p role="alert" className="error">
+                {error}
+              </p>
+            )}
             <div className="actions">
+              <button type="submit" disabled={!confirmed || loading}>
+                {loading ? "Aplicando…" : "Aplicar estoque"}
+              </button>
               <button
                 className="secondary"
                 type="button"
-                onClick={() => setPreview(null)}
+                disabled={loading}
+                onClick={resetPreview}
               >
                 Trocar arquivo
               </button>
             </div>
+          </form>
+        )}
+
+        {applied && (
+          <>
+            <h2 id="step-title" ref={heading} tabIndex={-1}>
+              Estoque atualizado
+            </h2>
+            <p>Importação nº {preview.import_run_id} concluída.</p>
+            <button type="button" onClick={resetPreview}>
+              Nova importação
+            </button>
           </>
         )}
       </section>

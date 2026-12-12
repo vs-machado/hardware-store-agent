@@ -5,11 +5,14 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import OperationalError
 
 from backend.ingestion.inventory_xls import InventoryImportError
+from backend.services.inventory import ImportConflict, ImportNotFound
 
 
 def register_exception_handlers(app: FastAPI) -> None:
     """Register the application's typed HTTP exception handlers."""
     app.add_exception_handler(InventoryImportError, _handle_invalid_inventory)
+    app.add_exception_handler(ImportNotFound, _handle_import_not_found)
+    app.add_exception_handler(ImportConflict, _handle_import_conflict)
     app.add_exception_handler(OperationalError, _handle_database_operation_error)
 
 
@@ -17,6 +20,18 @@ async def _handle_invalid_inventory(
     _request: Request, exc: InventoryImportError
 ) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+async def _handle_import_not_found(
+    _request: Request, _exc: ImportNotFound
+) -> JSONResponse:
+    return JSONResponse(status_code=404, content={"detail": "Import not found."})
+
+
+async def _handle_import_conflict(
+    _request: Request, exc: ImportConflict
+) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
 
 
 async def _handle_database_operation_error(

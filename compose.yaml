@@ -23,7 +23,10 @@ services:
       target: backend
     ports:
       - "127.0.0.1:8000:8000"
+    volumes:
+      - inventory_uploads:/var/lib/hardware-store/imports
     environment:
+      IMPORT_UPLOAD_DIR: /var/lib/hardware-store/imports
       PGHOST: db
       PGDATABASE: hardware_store
       PGUSER: hardware_store
@@ -37,3 +40,4 @@ services:
 
 volumes:
   postgres_data:
+  inventory_uploads:

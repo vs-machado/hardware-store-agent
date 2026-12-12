@@ -50,6 +50,25 @@ jobs:
     runs-on: ubuntu-latest
     env:
       UV_PROJECT_ENVIRONMENT: .worktools/venv
+      PGHOST: 127.0.0.1
+      PGDATABASE: hardware_test
+      PGUSER: hardware_test
+      PGPASSWORD: hardware_test
+      TEST_POSTGRES_DSN: postgresql+psycopg://hardware_test:hardware_test@127.0.0.1/hardware_test
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_DB: hardware_test
+          POSTGRES_USER: hardware_test
+          POSTGRES_PASSWORD: hardware_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hardware_test -d hardware_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -59,5 +78,7 @@ jobs:
           enable-cache: true
       - name: Install Python dependencies
         run: uv sync --locked --python 3.10
+      - name: Apply migrations to the test database
+        run: uv run --no-sync alembic upgrade head
       - name: Run backend tests
         run: uv run --no-sync python -m pytest

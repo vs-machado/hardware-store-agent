@@ -1,0 +1,183 @@
+"""Exercise inventory confirmation against a disposable PostgreSQL database."""
+
+from io import BytesIO
+from os import getenv
+
+import pytest
+import xlwt
+from argon2 import PasswordHasher
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import sessionmaker
+
+from backend.main import app
+from backend.models.import_run import ImportRun
+from backend.models.product import Product
+from backend.models.user import User
+from backend.services import auth, inventory
+
+_PASSWORD = "synthetic-password"
+_ADMIN = ("test-admin", _PASSWORD)
+_PREVIEW_URL = "/admin/imports/preview?filename=synthetic.xls"
+_XLS_HEADERS = {"Content-Type": "application/vnd.ms-excel"}
+
+
+@pytest.fixture
+def database(monkeypatch, tmp_path):
+    dsn = getenv("TEST_POSTGRES_DSN")
+    if not dsn:
+        pytest.skip(
+            "Set TEST_POSTGRES_DSN to a migrated disposable PostgreSQL database"
+        )
+    engine = create_engine(dsn)
+    try:
+        with engine.connect() as connection:
+            transaction = connection.begin()
+            factory = sessionmaker(
+                bind=connection, join_transaction_mode="create_savepoint"
+            )
+            monkeypatch.setattr(inventory, "SessionFactory", factory)
+            monkeypatch.setattr(auth, "SessionFactory", factory)
+            monkeypatch.setenv("IMPORT_UPLOAD_DIR", str(tmp_path))
+            password_hash = PasswordHasher().hash(_PASSWORD)
+            with factory.begin() as session:
+                session.add_all(
+                    [
+                        User(
+                            username=_ADMIN[0],
+                            password_hash=password_hash,
+                            role="admin",
+                        ),
+                        User(
+                            username="test-user",
+                            password_hash=password_hash,
+                            role="user",
+                        ),
+                        User(
+                            username="other-admin",
+                            password_hash=password_hash,
+                            role="admin",
+                        ),
+                    ]
+                )
+                for code in ("001", "002", "003"):
+                    session.add(
+                        Product(
+                            internal_code=code,
+                            original_description="Washer",
+                            unit="UN",
+                            price=2,
+                            quantity=4,
+                            active=True,
+                        )
+                    )
+            try:
+                yield factory, tmp_path
+            finally:
+                transaction.rollback()
+    finally:
+        engine.dispose()
+
+
+def _workbook():
+    workbook = xlwt.Workbook()
+    sheet = workbook.add_sheet("Inventory")
+    rows = (
+        ("procod", "prodes", "prouni", "propdv", "qtde", "loja"),
+        ("001", "Washer", "UN", 2, 0, "01"),
+        ("002", "Washer", "UN", 2, -1, "01"),
+        ("004", "Bolt", "UN", 3, 5, "01"),
+    )
+    for row_index, row in enumerate(rows):
+        for col_index, value in enumerate(row):
+            sheet.write(row_index, col_index, value)
+    output = BytesIO()
+    workbook.save(output)
+    return output.getvalue()
+
+
+def _preview(client):
+    response = client.post(
+        _PREVIEW_URL, headers=_XLS_HEADERS, content=_workbook(), auth=_ADMIN
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["import_run_id"]
+
+
+def test_snapshot_requires_admin_and_confirmation_then_applies_once(database):
+    factory, uploads = database
+    with TestClient(app) as client:
+        assert client.post(_PREVIEW_URL).status_code == 401
+        assert (
+            client.post(_PREVIEW_URL, auth=("test-user", _PASSWORD)).status_code == 403
+        )
+        run_id = _preview(client)
+        status_url = f"/admin/imports/{run_id}"
+        apply_url = f"{status_url}/apply"
+        assert (
+            client.get(status_url, auth=("other-admin", _PASSWORD)).status_code == 404
+        )
+        assert client.get(status_url, auth=_ADMIN).json()["status"] == "ready"
+        assert (
+            client.post(apply_url, json={"confirmed": False}, auth=_ADMIN).status_code
+            == 409
+        )
+        first = client.post(apply_url, json={"confirmed": True}, auth=_ADMIN)
+        assert first.status_code == 200, first.text
+        assert first.json()["status"] == "applied"
+        assert (
+            client.post(apply_url, json={"confirmed": True}, auth=_ADMIN).json()
+            == first.json()
+        )
+    with factory() as session:
+        assert {
+            p.internal_code: p.active for p in session.scalars(select(Product))
+        } == {
+            "001": False,
+            "002": False,
+            "003": False,
+            "004": True,
+        }
+    assert not list(uploads.iterdir())
+
+
+def test_catalog_changes_reject_stale_preview(database):
+    factory, _uploads = database
+    with TestClient(app) as client:
+        run_id = _preview(client)
+        with factory.begin() as session:
+            session.scalar(
+                select(Product).where(Product.internal_code == "003")
+            ).price = 9
+        response = client.post(
+            f"/admin/imports/{run_id}/apply", json={"confirmed": True}, auth=_ADMIN
+        )
+    assert response.status_code == 409
+    with factory() as session:
+        assert (
+            session.scalar(select(Product).where(Product.internal_code == "004"))
+            is None
+        )
+
+
+def test_failed_apply_rolls_back_flushed_catalog_changes(database, monkeypatch):
+    factory, uploads = database
+    update_products = inventory._update_products
+
+    def fail_after_update(session, rows, products):
+        update_products(session, rows, products)
+        session.flush()
+        raise RuntimeError("simulated write failure")
+
+    monkeypatch.setattr(inventory, "_update_products", fail_after_update)
+    with TestClient(app, raise_server_exceptions=False) as client:
+        run_id = _preview(client)
+        response = client.post(
+            f"/admin/imports/{run_id}/apply", json={"confirmed": True}, auth=_ADMIN
+        )
+    assert response.status_code == 500
+    with factory() as session:
+        assert len(list(session.scalars(select(Product)))) == 3
+        assert all(product.active for product in session.scalars(select(Product)))
+        assert session.get(ImportRun, run_id).status == "ready"
+    assert len(list(uploads.iterdir())) == 1
