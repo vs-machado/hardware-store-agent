@@ -3,7 +3,14 @@
 from enum import Enum
 from typing import Annotated
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, PositiveInt
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    ConfigDict,
+    Field,
+    PositiveInt,
+    StrictBool,
+)
 
 _Count = Annotated[int, Field(strict=True, ge=0)]
 
@@ -37,6 +44,12 @@ class ImportPreview(BaseModel):
 
     import_run_id: PositiveInt
     counts: ImportCounts
+
+
+class ImportConfirmation(BaseModel):
+    """Record the administrator's explicit confirmation of a complete export."""
+
+    confirmed: StrictBool
 
 
 class ImportRunRead(BaseModel):

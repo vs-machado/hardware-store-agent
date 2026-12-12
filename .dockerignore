@@ -12,6 +12,8 @@ backend/**
 !backend/routes/*.py
 !backend/schemas/
 !backend/schemas/*.py
+!backend/services/
+!backend/services/*.py
 !alembic.ini
 !migrations/
 migrations/**

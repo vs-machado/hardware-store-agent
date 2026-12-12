@@ -23,6 +23,7 @@ class ImportRun(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(), primary_key=True)
     filename: Mapped[str] = mapped_column(Text)
     file_hash: Mapped[str] = mapped_column(Text)
+    catalog_hash: Mapped[str | None] = mapped_column(Text)
     status: Mapped[ImportStatus] = mapped_column(
         SqlEnum(
             ImportStatus,

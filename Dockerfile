@@ -17,6 +17,7 @@ COPY --from=python-deps /opt/venv /opt/venv
 COPY backend/ ./backend/
 COPY alembic.ini ./
 COPY migrations/ ./migrations/
+RUN install -d -m 0700 -o nobody -g nogroup /var/lib/hardware-store/imports
 USER nobody
 CMD ["python", "-c", "import fastapi, psycopg, xlrd; print('Backend dependencies OK')"]
 
