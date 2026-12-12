@@ -21,6 +21,16 @@ RUN install -d -m 0700 -o nobody -g nogroup /var/lib/hardware-store/imports
 USER nobody
 CMD ["python", "-c", "import fastapi, psycopg, xlrd; print('Backend dependencies OK')"]
 
+FROM python-deps AS worker
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers HOME=/tmp/worker
+RUN uv sync --locked --no-dev --group worker --no-cache --python /usr/local/bin/python \
+    && apt-get update && apt-get install -y --no-install-recommends libatomic1 \
+    && playwright install --with-deps --only-shell chromium \
+    && rm -rf /var/lib/apt/lists/* \
+    && install -d -m 0700 -o nobody -g nogroup /tmp/worker
+COPY backend/ ./backend/
+USER nobody
+
 FROM node:22-alpine AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./
