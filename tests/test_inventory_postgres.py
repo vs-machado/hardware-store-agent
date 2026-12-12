@@ -2,6 +2,7 @@
 
 from io import BytesIO
 from os import getenv
+from unittest.mock import AsyncMock
 
 import pytest
 import xlwt
@@ -16,9 +17,12 @@ from backend.main import app
 from backend.models.import_run import ImportRun
 from backend.models.product import Product
 from backend.models.user import User
+from backend.scraping.crawl import CrawlResult
+from backend.scraping.search import SearchResult
 from backend.services import auth, inventory
 
 _PASSWORD = "synthetic-password"
+_PAGE = CrawlResult("https://example.org/nut", "Nut", "# Nut M6")
 _ADMIN = ("test-admin", _PASSWORD)
 _PREVIEW_URL = "/admin/imports/preview?filename=synthetic.xls"
 _XLS_HEADERS = {"Content-Type": "application/vnd.ms-excel"}
@@ -195,16 +199,21 @@ def test_worker_rejects_stale_results_and_preserves_price_only_work(
 ):
     factory, _ = database
     monkeypatch.setattr(worker, "SessionFactory", factory)
+    hit = SearchResult(_PAGE.url, _PAGE.title, "")
+    monkeypatch.setattr(worker, "search", AsyncMock(side_effect=[[], [hit]] * 3))
+    monkeypatch.setattr(worker, "crawl", AsyncMock(return_value=_PAGE))
     with factory.begin() as session:
         old = claim(session)
         session.execute(text("UPDATE products SET original_description = 'Nut'"))
-        assert not finish(session, old, queries=["Washer"])
+        assert not finish(session, old, queries=["Washer"], candidate=_PAGE)
         session.execute(text("UPDATE products SET gtin = '4006381333931'"))
     assert all(worker.run_once() for _ in range(3))
     with factory.begin() as session:
         session.execute(text("UPDATE products SET price = 5, quantity = 2"))
-        rows = session.execute(text("SELECT status, queries FROM enrichment_jobs"))
-        assert rows.all() == [("ready", ["4006381333931", "Nut"])] * 3
+        rows = session.execute(
+            text("SELECT status, queries, candidate->>'markdown' FROM enrichment_jobs")
+        )
+        assert rows.all() == [("ready", ["4006381333931", "Nut"], _PAGE.markdown)] * 3
         session.execute(text("UPDATE products SET active = false"))
         assert claim(session) is None
         session.execute(text("UPDATE products SET active = true"))
@@ -221,7 +230,7 @@ def test_reclaim_and_retry_limit(database):
         assert claim(session) is None
         session.execute(text("UPDATE enrichment_jobs SET lease_until = now()"))
         second = claim(session)
-        assert not finish(session, first, queries=["late"])
+        assert not finish(session, first, queries=["late"], candidate=_PAGE)
         assert finish(session, second, error="TimeoutError")
         assert claim(session) is None
         session.execute(text("UPDATE enrichment_jobs SET next_attempt_at = now()"))

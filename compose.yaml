@@ -32,16 +32,36 @@ services:
       PGUSER: hardware_store
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
+  searxng:
+    image: searxng/searxng@sha256:67af0a37a3c4e391971a4926940070a1716b28100922ca4275e759d650391c9e
+    restart: unless-stopped
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        export SEARXNG_SECRET="$$(cat /proc/sys/kernel/random/uuid)"
+        exec /usr/local/searxng/entrypoint.sh
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:8080/healthz]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
   worker:
     build:
       context: .
-      target: backend
+      target: worker
     command: ["python", "-m", "backend.enrichment.worker"]
     restart: unless-stopped
     depends_on:
+      searxng:
+        condition: service_healthy
       db:
         condition: service_healthy
     environment:
+      SEARXNG_URL: http://searxng:8080
       PGHOST: db
       PGDATABASE: hardware_store
       PGUSER: hardware_store

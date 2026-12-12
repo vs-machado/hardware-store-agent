@@ -1,11 +1,17 @@
-"""Prepare search inputs for pending inventory without holding database locks."""
+"""Discover sources for pending inventory without holding database locks."""
 
+import asyncio
 import logging
 import signal
 from threading import Event
+from urllib.parse import urlsplit
+
+import httpx
 
 from backend.db import SessionFactory
 from backend.enrichment.jobs import Claim, claim, finish
+from backend.scraping.crawl import CrawlResult, crawl
+from backend.scraping.search import search
 
 
 def prepare_queries(job: Claim) -> list[str]:
@@ -21,6 +27,36 @@ def prepare_queries(job: Claim) -> list[str]:
     return [description]
 
 
+class NoReadableSource(Exception):
+    """No candidate yielded readable HTML."""
+
+
+async def discover(queries: list[str]) -> CrawlResult:
+    """Try ranked sources sequentially, falling back to the next query."""
+    seen = set()
+    for query in queries:
+        for hit in await search(query):
+            if hit.url in seen or urlsplit(hit.url).path.lower().endswith(".pdf"):
+                continue
+            seen.add(hit.url)
+            try:
+                return await crawl(hit.url)
+            except (
+                httpx.HTTPError,
+                httpx.InvalidURL,
+                ValueError,
+                OSError,
+                asyncio.TimeoutError,
+            ):
+                continue
+    raise NoReadableSource
+
+
+async def _within_lease(queries: list[str]) -> CrawlResult:
+    # Leave time to close Chromium and record failures before the 60s lease ends.
+    return await asyncio.wait_for(discover(queries), timeout=50)
+
+
 def run_once() -> bool:
     """Process one lease and return false when no job is due."""
     with SessionFactory.begin() as session:
@@ -29,6 +65,7 @@ def run_once() -> bool:
         return False
     try:
         queries = prepare_queries(job)
+        candidate = asyncio.run(_within_lease(queries))
     except Exception as exc:
         code = type(exc).__name__
         logging.warning("Job %d attempt %d: %s", job.id, job.attempts, code)
@@ -36,7 +73,7 @@ def run_once() -> bool:
             finish(session, job, error=code)
     else:
         with SessionFactory.begin() as session:
-            finish(session, job, queries=queries)
+            finish(session, job, queries=queries, candidate=candidate)
     return True
 
 
