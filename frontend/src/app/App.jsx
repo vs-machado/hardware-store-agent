@@ -1,0 +1,41 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { CatalogPage } from "../features/catalog/CatalogPage.jsx";
+import { ChatPage } from "../features/chat/ChatPage.jsx";
+import { InventoryImportPage } from "../features/inventory-import/InventoryImportPage.jsx";
+import { AppHeader } from "./AppHeader.jsx";
+
+const titles = {
+  catalog: "Estoque",
+  import: "Importar estoque",
+  chat: "Chat de balcão",
+};
+
+function currentView() {
+  if (window.location.hash === "#chat") return "chat";
+  if (window.location.hash === "#importar") return "import";
+  return "catalog";
+}
+
+function subscribe(onChange) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+export function App() {
+  const view = useSyncExternalStore(subscribe, currentView);
+  useEffect(() => {
+    document.title = `${titles[view]} | ÉFácil Ferragista`;
+  }, [view]);
+
+  return (
+    <div className={view === "chat" ? "flex h-dvh flex-col" : undefined}>
+      <AppHeader view={view} />
+      {view === "catalog" && <CatalogPage />}
+      {view === "import" && <InventoryImportPage />}
+      {/* Keep the in-memory conversations alive across page changes. */}
+      <div className="min-h-0 flex-1" hidden={view !== "chat"}>
+        <ChatPage />
+      </div>
+    </div>
+  );
+}

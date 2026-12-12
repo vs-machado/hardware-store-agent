@@ -1,5 +1,8 @@
 {
   "$schema": "./frontend/node_modules/@biomejs/biome/configuration_schema.json",
+  "css": {
+    "parser": { "tailwindDirectives": true }
+  },
   "files": {
     "includes": [
       "biome.json",
