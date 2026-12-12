@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { formatNumber } from "../../shared/format.js";
+import { Button } from "../../shared/ui/Button.jsx";
 
 const countLabels = {
   new: "Novos",
@@ -51,21 +52,17 @@ export function ImportReview({ preview, loading, onConfirm, onReset }) {
         Confirmo que a planilha representa o estoque completo da loja.
       </label>
       <div className="mt-5 flex flex-wrap gap-3">
-        <button
-          type="submit"
-          className="action"
-          disabled={!confirmed || loading}
-        >
+        <Button type="submit" disabled={!confirmed || loading}>
           {loading ? "Aplicando…" : "Aplicar estoque"}
-        </button>
-        <button
+        </Button>
+        <Button
           type="button"
-          className="secondary"
+          variant="outline"
           disabled={loading}
           onClick={onReset}
         >
           Trocar arquivo
-        </button>
+        </Button>
       </div>
     </form>
   );

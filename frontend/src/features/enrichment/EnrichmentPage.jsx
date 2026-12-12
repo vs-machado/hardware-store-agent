@@ -1,15 +1,17 @@
 import { useEffect, useState } from "react";
 import { formatNumber, searchText } from "../../shared/format.js";
+import { Badge } from "../../shared/ui/Badge.jsx";
+import { Button } from "../../shared/ui/Button.jsx";
 import { demoService } from "./demoService.js";
 
 const states = {
-  pending: { label: "Pendente", color: "bg-amber-50 text-amber-900" },
-  failed: { label: "Falha", color: "bg-red-50 text-red-800" },
+  pending: { label: "Pendente", color: "bg-blue-100 text-blue-900" },
+  failed: { label: "Falha", color: "bg-rose-100 text-red-800" },
   candidate: {
     label: "Candidato incerto",
-    color: "bg-amber-50 text-amber-900",
+    color: "bg-amber-100 text-amber-900",
   },
-  confirmed: { label: "Confirmado", color: "bg-green-50 text-green-800" },
+  confirmed: { label: "Confirmado", color: "bg-emerald-100 text-green-800" },
 };
 
 function Progress({ rows }) {
@@ -21,10 +23,7 @@ function Progress({ rows }) {
   );
   const analyzed = counts.confirmed + counts.candidate;
   return (
-    <section
-      className="rounded-xl border border-line p-4 md:p-6"
-      aria-label="Progresso"
-    >
+    <section className="panel p-4 md:p-6" aria-label="Progresso">
       <p className="font-medium">
         {formatNumber(analyzed)} de {formatNumber(rows.length)} produtos
         analisados
@@ -35,11 +34,11 @@ function Progress({ rows }) {
         value={analyzed}
         max={rows.length || 1}
       />
-      <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
+      <div className="flex flex-wrap gap-2 text-sm">
         {Object.entries(states).map(([key, state]) => (
-          <span key={key}>
+          <Badge key={key} className={state.color}>
             {state.label} · {formatNumber(counts[key])}
-          </span>
+          </Badge>
         ))}
       </div>
     </section>
@@ -93,7 +92,7 @@ export function EnrichmentPage({ service = demoService }) {
       searchText(`${row.code} ${row.name}`).includes(term),
   );
   return (
-    <main className="page my-7 space-y-6 md:my-14">
+    <main className="page my-7 space-y-6 md:my-10">
       <div>
         <h1>Enriquecimento de produtos</h1>
         {service === demoService && (
@@ -117,7 +116,7 @@ export function EnrichmentPage({ service = demoService }) {
               Produto ou código
               <input
                 type="search"
-                className="mt-1 block h-11 w-full rounded-md border border-line px-3"
+                className="mt-1 block h-11 w-full rounded-md border border-line bg-white px-3"
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
               />
@@ -125,7 +124,7 @@ export function EnrichmentPage({ service = demoService }) {
             <label>
               Situação
               <select
-                className="mt-1 block h-11 w-full rounded-md border border-line px-3"
+                className="mt-1 block h-11 w-full rounded-md border border-line bg-white px-3"
                 value={status}
                 onChange={(event) => setStatus(event.target.value)}
               >
@@ -142,7 +141,7 @@ export function EnrichmentPage({ service = demoService }) {
             <p role="status" className="mb-2 text-muted">
               {message}
             </p>
-            <div className="overflow-x-auto">
+            <div className="panel overflow-x-auto">
               <table className="w-full min-w-[680px] text-left">
                 <thead className="bg-soft">
                   <tr>
@@ -165,11 +164,9 @@ export function EnrichmentPage({ service = demoService }) {
                         </span>
                       </th>
                       <td className="p-3">
-                        <span
-                          className={`whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium ${states[row.status].color}`}
-                        >
+                        <Badge className={states[row.status].color}>
                           {states[row.status].label}
-                        </span>
+                        </Badge>
                       </td>
                       <td className="w-1/3 px-3 wrap-anywhere">
                         {row.excerpt ? (
@@ -192,14 +189,14 @@ export function EnrichmentPage({ service = demoService }) {
                       <td className="p-3">
                         {row.status === "failed" ||
                         row.status === "candidate" ? (
-                          <button
-                            className="secondary"
+                          <Button
+                            variant="outline"
                             type="button"
                             disabled={busy !== null}
                             onClick={() => retry(row.code)}
                           >
                             {busy === row.code ? "Enviando…" : "Reprocessar"}
-                          </button>
+                          </Button>
                         ) : (
                           "—"
                         )}

@@ -2,6 +2,7 @@ import { ArrowDown } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { formatNumber, formatPrice } from "../../shared/format.js";
 import { Availability, ProductIcon } from "../../shared/Product.jsx";
+import { Button } from "../../shared/ui/Button.jsx";
 
 function ProductAnswer({ matches, snapshotDate }) {
   if (!matches.length)
@@ -82,16 +83,17 @@ export function Conversation({ turns, snapshotDate }) {
         ))}
       </div>
       {showLatest && (
-        <button
+        <Button
           type="button"
           aria-label="Ir para a última mensagem"
-          className="secondary absolute bottom-3 left-1/2 size-11 -translate-x-1/2 rounded-full p-0 shadow-sm"
+          variant="outline"
+          className="absolute bottom-3 left-1/2 size-11 -translate-x-1/2 rounded-full p-0 shadow-sm"
           onClick={() => {
             log.current.scrollTop = log.current.scrollHeight;
           }}
         >
           <ArrowDown size={18} />
-        </button>
+        </Button>
       )}
     </div>
   );

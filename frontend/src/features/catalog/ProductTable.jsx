@@ -36,7 +36,7 @@ function SortHeader({ column, sort, onSort }) {
 
 function ProductRow({ product }) {
   return (
-    <tr className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 border-t border-rule py-3 hover:bg-soft/50 md:table-row">
+    <tr className="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 border-t border-rule py-3 hover:bg-tint/50 md:table-row">
       <th scope="row" className="font-medium md:w-2/5">
         <div className="flex items-center gap-2.5 md:gap-3.5">
           <ProductIcon code={product.code} />
@@ -49,10 +49,10 @@ function ProductRow({ product }) {
         </div>
       </th>
       <td className="hidden text-muted md:table-cell">{product.code}</td>
-      <td className="text-right whitespace-nowrap">
+      <td className="font-semibold text-right whitespace-nowrap">
         {formatPrice(product.price)}
       </td>
-      <td className="col-start-2 row-start-2 text-right whitespace-nowrap max-md:text-muted">
+      <td className="col-start-2 row-start-2 font-semibold text-right whitespace-nowrap max-md:text-muted">
         {formatNumber(product.quantity)} {product.unit}
       </td>
       <td className="col-start-1 row-start-2 max-md:pl-13">
@@ -64,7 +64,7 @@ function ProductRow({ product }) {
 
 export function ProductTable({ products, sort, onSort }) {
   return (
-    <div className="overflow-x-auto border-y border-line md:rounded-xl md:border">
+    <div className="panel overflow-x-auto max-md:px-2">
       <table
         className="w-full text-left text-[13px] tabular-nums md:min-w-[650px] md:text-sm"
         aria-label="Catálogo de estoque"

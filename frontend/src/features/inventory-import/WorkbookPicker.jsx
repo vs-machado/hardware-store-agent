@@ -1,4 +1,5 @@
 import { FileSpreadsheet } from "lucide-react";
+import { Button } from "../../shared/ui/Button.jsx";
 
 export function WorkbookPicker({ onSelect, loading, invalid }) {
   function select(event) {
@@ -19,9 +20,11 @@ export function WorkbookPicker({ onSelect, loading, invalid }) {
           strokeWidth={1.6}
           className="mx-auto mb-3.5 text-accent"
         />
-        <label htmlFor="inventory-file" className="action">
-          Escolher planilha
-        </label>
+        <Button asChild>
+          <label htmlFor="inventory-file" className="cursor-pointer">
+            Escolher planilha
+          </label>
+        </Button>
         <p id="file-limit" className="mt-2 text-sm text-muted">
           Arquivo .xls de até 10 MiB
         </p>

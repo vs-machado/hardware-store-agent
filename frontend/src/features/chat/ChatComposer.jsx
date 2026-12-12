@@ -1,4 +1,5 @@
 import { ArrowUp } from "lucide-react";
+import { Button } from "../../shared/ui/Button.jsx";
 
 export function ChatComposer({
   inputRef,
@@ -24,7 +25,7 @@ export function ChatComposer({
 
   return (
     <form
-      className="mx-auto flex w-[min(660px,100%-32px)] shrink-0 items-end gap-2.5 rounded-[20px] border border-[#ccd4d7] bg-white p-3 pl-5 shadow-xs focus-within:border-accent focus-within:ring-3 focus-within:ring-tint"
+      className="mx-auto flex w-[min(660px,100%-32px)] shrink-0 items-end gap-2.5 rounded-[20px] border border-[#ccd4d7] bg-white p-3 pl-5 shadow-lg shadow-blue-950/5 focus-within:border-accent focus-within:ring-3 focus-within:ring-tint"
       onSubmit={submit}
     >
       <label className="sr-only" htmlFor="chat-question">
@@ -44,14 +45,14 @@ export function ChatComposer({
             : "Digite o nome ou o código do produto…"
         }
       />
-      <button
+      <Button
         type="submit"
-        className="action size-11 shrink-0 rounded-full p-0"
+        className="size-11 shrink-0 rounded-full p-0"
         aria-label="Enviar"
         disabled={!draft.trim()}
       >
         <ArrowUp size={22} />
-      </button>
+      </Button>
     </form>
   );
 }
