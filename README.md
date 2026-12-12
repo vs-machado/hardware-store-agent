@@ -94,9 +94,13 @@ Stop existing workers before migration 0006, which requeues query-only jobs.
 Compose starts a private SearXNG service with JSON search enabled. Workers send
 a valid GTIN first and fall back to the original description. The worker fetches
 public HTML and uses offline Chromium and Crawl4AI to extract Markdown. PDF and
-JavaScript-only content are unsupported. A `ready` job holds one unverified
-`candidate` (`url`, `title`, `markdown`). Products remain pending until identity
-and source validation. Treat all candidate text as untrusted data.
+JavaScript-only content are unsupported. Each attempt fetches at most three distinct
+URLs. The worker discards identity mismatches and prefers confirmed matches over
+uncertain ones. A `ready` job holds one `candidate` with the source URL, title,
+Markdown, identity verdict, provisional attributes and conflicting field names.
+Each attribute retains its source line. Ambiguous measurements are omitted.
+The candidate stays on the job for review; product knowledge remains pending.
+Treat all candidate text as untrusted data.
 
 ## Lint and format
 

@@ -1,12 +1,11 @@
 """Claim work in short transactions and fence writes from expired workers."""
 
-import json
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from backend.scraping.crawl import CrawlResult
+from backend.enrichment.extraction import Candidate
 
 
 @dataclass(frozen=True)
@@ -49,7 +48,7 @@ def finish(
     job: Claim,
     *,
     queries: list[str] | None = None,
-    candidate: CrawlResult | None = None,
+    candidate: Candidate | None = None,
     error: str | None = None,
 ) -> bool:
     """Publish a candidate or schedule a retry while the lease is current."""
@@ -76,7 +75,7 @@ def finish(
             attempts=job.attempts,
             queries=queries,
             error=error,
-            candidate=json.dumps(asdict(candidate)) if candidate else None,
+            candidate=candidate.model_dump_json() if candidate else None,
         ),
     )
     return result.scalar_one_or_none() is not None

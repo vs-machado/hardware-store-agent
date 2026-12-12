@@ -3,14 +3,17 @@
 import asyncio
 import logging
 import signal
+from collections.abc import AsyncIterator
 from threading import Event
 from urllib.parse import urlsplit
 
 import httpx
 
 from backend.db import SessionFactory
+from backend.enrichment.extraction import Candidate, extract
+from backend.enrichment.identity import verify_identity
 from backend.enrichment.jobs import Claim, claim, finish
-from backend.scraping.crawl import CrawlResult, crawl
+from backend.scraping.crawl import crawl
 from backend.scraping.search import search
 
 
@@ -28,33 +31,51 @@ def prepare_queries(job: Claim) -> list[str]:
 
 
 class NoReadableSource(Exception):
-    """No candidate yielded readable HTML."""
+    """No readable candidate survived identity checks."""
 
 
-async def discover(queries: list[str]) -> CrawlResult:
-    """Try ranked sources sequentially, falling back to the next query."""
+async def _source_urls(queries: list[str]) -> AsyncIterator[str]:
+    # Reserve one of the three fetches for the description if GTIN lookup fails.
     seen = set()
-    for query in queries:
+    for index, query in enumerate(queries):
         for hit in await search(query):
             if hit.url in seen or urlsplit(hit.url).path.lower().endswith(".pdf"):
                 continue
             seen.add(hit.url)
-            try:
-                return await crawl(hit.url)
-            except (
-                httpx.HTTPError,
-                httpx.InvalidURL,
-                ValueError,
-                OSError,
-                asyncio.TimeoutError,
-            ):
-                continue
+            yield hit.url
+            if len(seen) == 3:
+                return
+            if len(seen) == 2 and index + 1 < len(queries):
+                break
+
+
+async def discover(job: Claim, queries: list[str]) -> Candidate:
+    """Prefer a matching source and keep inconclusive evidence for review only."""
+    fallback = None
+    async for url in _source_urls(queries):
+        try:
+            page = await crawl(url)
+        except (
+            httpx.HTTPError,
+            httpx.InvalidURL,
+            ValueError,
+            OSError,
+            asyncio.TimeoutError,
+        ):
+            continue
+        identity = verify_identity(job.original_description, job.gtin, page)
+        if identity == "confirmed":
+            return extract(page, identity=identity)
+        if identity == "uncertain" and fallback is None:
+            fallback = page
+    if fallback is not None:
+        return extract(fallback, identity="uncertain")
     raise NoReadableSource
 
 
-async def _within_lease(queries: list[str]) -> CrawlResult:
+async def _within_lease(job: Claim, queries: list[str]) -> Candidate:
     # Leave time to close Chromium and record failures before the 60s lease ends.
-    return await asyncio.wait_for(discover(queries), timeout=50)
+    return await asyncio.wait_for(discover(job, queries), timeout=50)
 
 
 def run_once() -> bool:
@@ -65,7 +86,7 @@ def run_once() -> bool:
         return False
     try:
         queries = prepare_queries(job)
-        candidate = asyncio.run(_within_lease(queries))
+        candidate = asyncio.run(_within_lease(job, queries))
     except Exception as exc:
         code = type(exc).__name__
         logging.warning("Job %d attempt %d: %s", job.id, job.attempts, code)
