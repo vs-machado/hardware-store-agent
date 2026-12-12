@@ -3,6 +3,7 @@
 import asyncio
 from dataclasses import dataclass
 
+from backend.scraping.jsonld import StructuredProduct, read_products
 from backend.scraping.sources import fetch_html
 
 
@@ -13,6 +14,7 @@ class CrawlResult:
     url: str
     title: str
     markdown: str
+    products: tuple[StructuredProduct, ...] = ()
 
 
 async def _extract(url: str, html: str) -> CrawlResult:
@@ -40,6 +42,10 @@ async def _extract(url: str, html: str) -> CrawlResult:
                 "attention required! | cloudflare",
             }:
                 raise ValueError("Source returned an access challenge")
+            scripts = await page.evaluate("""() => Array.from(
+                document.querySelectorAll('script[type="application/ld+json" i]')
+            ).slice(0,32).map(node => node.textContent)""")
+            products = read_products(scripts)
             content = await page.evaluate("""() => {
                 document.querySelectorAll('script,style,nav,footer,iframe,form,svg,noscript,[hidden]').forEach(node => node.remove());
                 return (document.querySelector('main,article') || document.body).innerHTML;
@@ -53,9 +59,9 @@ async def _extract(url: str, html: str) -> CrawlResult:
         citations=False,
     )
     markdown = generated.raw_markdown.strip()
-    if not markdown:
+    if not markdown and not products:
         raise ValueError("No page content")
-    return CrawlResult(url, title.strip()[:300], markdown[:50000])
+    return CrawlResult(url, title.strip()[:300], markdown[:50000], products)
 
 
 async def crawl(url: str) -> CrawlResult:
