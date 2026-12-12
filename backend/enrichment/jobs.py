@@ -1,9 +1,12 @@
 """Claim work in short transactions and fence writes from expired workers."""
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+from backend.scraping.crawl import CrawlResult
 
 
 @dataclass(frozen=True)
@@ -46,23 +49,34 @@ def finish(
     job: Claim,
     *,
     queries: list[str] | None = None,
+    candidate: CrawlResult | None = None,
     error: str | None = None,
 ) -> bool:
-    """Publish prepared queries or schedule a bounded retry if the lease still owns the job."""
-    if bool(queries) == bool(error):
-        raise ValueError("Provide either queries or an error code")
+    """Publish a candidate or schedule a retry while the lease is current."""
+    if error:
+        if queries or candidate:
+            raise ValueError("Cannot publish a failed discovery")
+    elif not queries or not candidate:
+        raise ValueError("Discovery requires queries and a candidate")
     result = session.execute(
         text("""
             UPDATE enrichment_jobs SET
                 status = CASE WHEN CAST(:error AS text) IS NULL THEN 'ready'
                               WHEN attempts >= 3 THEN 'failed' ELSE 'queued' END,
-                queries = :queries, error = :error, lease_until = NULL,
+                queries = :queries, candidate = CAST(:candidate AS jsonb),
+                error = :error, lease_until = NULL,
                 next_attempt_at = clock_timestamp() + interval '10 seconds' * attempts,
                 updated_at = clock_timestamp()
             WHERE id = :id AND attempts = :attempts AND status = 'running'
               AND lease_until > clock_timestamp()
             RETURNING id
         """),
-        dict(id=job.id, attempts=job.attempts, queries=queries, error=error),
+        dict(
+            id=job.id,
+            attempts=job.attempts,
+            queries=queries,
+            error=error,
+            candidate=json.dumps(asdict(candidate)) if candidate else None,
+        ),
     )
     return result.scalar_one_or_none() is not None

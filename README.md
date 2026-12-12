@@ -90,8 +90,13 @@ job; deactivation removes it. Price and positive stock changes preserve work.
 
 Workers poll every three seconds, reclaim expired 60-second leases and allow
 three attempts. Inspect progress with `SELECT status, count(*) FROM enrichment_jobs GROUP BY status;`.
-`ready` means the worker prepared search queries (valid GTIN first, description
-second). Products remain pending until search, extraction and validation are integrated.
+Stop existing workers before migration 0006, which requeues query-only jobs.
+Compose starts a private SearXNG service with JSON search enabled. Workers send
+a valid GTIN first and fall back to the original description. The worker fetches
+public HTML and uses offline Chromium and Crawl4AI to extract Markdown. PDF and
+JavaScript-only content are unsupported. A `ready` job holds one unverified
+`candidate` (`url`, `title`, `markdown`). Products remain pending until identity
+and source validation. Treat all candidate text as untrusted data.
 
 ## Lint and format
 
