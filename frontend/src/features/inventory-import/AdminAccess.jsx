@@ -1,4 +1,5 @@
 import { LockKeyhole } from "lucide-react";
+import { Button } from "../../shared/ui/Button.jsx";
 
 export function AdminAccess({ onContinue }) {
   function submit(event) {
@@ -30,9 +31,9 @@ export function AdminAccess({ onContinue }) {
           required
         />
       </label>
-      <button type="submit" className="action mt-1">
+      <Button type="submit" className="mt-1">
         Continuar
-      </button>
+      </Button>
     </form>
   );
 }

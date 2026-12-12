@@ -6,27 +6,35 @@ each uses a layout and density suited to its task.
 
 ## Shared Foundation
 
-| Element | Guideline |
-| --- | --- |
-| Typography | `Inter, system-ui, sans-serif`. Use weight 400 for body text and 500 for controls and emphasis. Use size and spacing to establish hierarchy. |
-| Surfaces | White `#ffffff` for forms and cards; thin `#d7dbdd` borders for controls and dividers. Prefer flat surfaces to shadows. |
-| Actions | Use near-black `#181d26` with white text for primary buttons and white with an outline for secondary buttons. Use one primary action per step. Underline links in blue `#1b61c9`. |
-| Geometry | Use 4, 8, 12, 16, 24, and 32 px spacing. Use a 6 px corner radius for fields and 12 px for cards and action buttons. Reserve pill shapes for badges and chat controls. |
-| States | Use dark green for success or availability, amber for warnings or pending states, and dark red for errors. Always label statuses, even when they also use color or an icon. |
-| Accessibility | Provide visible focus, primary touch targets of at least 44 × 44 px, and AA contrast for text and controls. Use labels rather than relying on placeholders. |
+Use Inter with regular body text, medium control labels, and bold page headings.
+The navy rail (#102446) and amber bolt identify ÉFácil Ferragista. Use cobalt
+(#2356d8) for primary actions, active navigation, focus, and selected borders.
+Use ink (#132749) for body text. Place white panels with 16 px corners and a
+subtle shadow on a cool gray canvas (#f5f7fc). Use thin dividers within panels.
 
-Keep global navigation in the same position and use the same components when
-switching between Chat and Administration. Conversation history is local to the
-chat. On narrow screens, keep navigation accessible without taking up the content
-column. Use Brazilian Portuguese (`pt-BR`) for UI copy, numbers, and dates.
+Keep the four destinations in order: “Estoque”, “Enriquecimento”, “Importar”,
+and “Chat”. At 1024 px and above use a 224 px left rail. On smaller screens
+use a compact top bar with visible labels. Mark the active link with
+`aria-current` and keep “Demonstração” visible in the demo.
+
+Use the local shadcn/ui-style Button and Badge components in
+`frontend/src/shared/ui/`. Use one filled action per step and outlined
+secondary actions. Keep touch targets at least 44 px high, provide visible
+keyboard focus, and label every status. Pair green with availability or
+confirmation, rose with unavailable stock or failure, amber with uncertainty,
+and blue with pending work. Use Brazilian Portuguese for UI text and formats.
 
 ## Inventory Panel — Airtable
 
-The Airtable analysis mainly describes its **marketing site**. Borrow the white
-background, dark `#181d26` text, thin dividers, and filled and outlined button
-pair. The inventory grid is an adaptation for this product: skip marketing bands,
-decorative cards, and gradients.
+Keep the grid compact. Above the search field, show “Todos”, “Disponíveis”,
+and “Indisponíveis” as selectable totals. Counts reflect the search query
+before filtering by availability. Mark selection with a cobalt outline and
+`aria-pressed`. On phones, put the code below the product name and quantity
+below the price.
 
+- **Enrichment:** show progress and labeled counts above search and status
+  filters. Separate confirmed evidence from uncertain matches. Keep retry
+  actions next to eligible items and confine horizontal scrolling to the grid.
 - **Catalog:** use a compact table with 14 px text, subtle row dividers, and
   filters above it. Right-align prices and quantities with tabular numerals. On
   narrow screens, keep filters and actions visible and limit horizontal scrolling
@@ -42,8 +50,8 @@ decorative cards, and gradients.
 
 ## Chat — Perplexity
 
-Use Perplexity's reading layout: an off-white `#fbfbfb` background, deep teal
-`#0b2833` text, an understated history sidebar, and a central column with more
+Use Perplexity's reading layout: a pale blue to white background, dark ink
+text, a white history sidebar, and a central column with more
 breathing room than the inventory table. Keep the shared sans-serif font; the
 reference uses serif type in editorial sections such as news and plans.
 
@@ -51,9 +59,9 @@ reference uses serif type in editorial sections such as news and plans.
   collapses below 768 px. Show the question above the answer, with 16 px answer
   text and 24 px line height. Separate turns with whitespace or subtle dividers.
 - **Composer:** use a white background, a thin border, and a 20 px corner radius.
-  Center it in the initial state at up to 640 px wide. After the first question,
+  Center it in the initial state at up to 660 px wide. After the first question,
   place it at the bottom of the conversation column for follow-up questions. Use
-  the same dark fill for the send button as for primary buttons in the panel.
+  the same cobalt fill for the send button as for primary buttons in the panel.
 - **Recommendations:** use compact product cards in place of the admin grid.
   Show the name, price in BRL, and availability using the same labels as the
   catalog. Show the latest inventory snapshot date alongside stock information.

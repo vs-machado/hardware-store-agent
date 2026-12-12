@@ -31,7 +31,7 @@ export function ChatPage() {
   }
 
   return (
-    <main className="flex h-full flex-col bg-[#fbfbfb] text-[#0b2833] md:flex-row">
+    <main className="flex h-full flex-col bg-gradient-to-b from-blue-50 via-white to-white text-ink md:flex-row">
       <ChatHistory
         threads={threads}
         activeId={active?.id}
@@ -51,8 +51,8 @@ export function ChatPage() {
         ) : (
           <header className="mt-auto mb-6 px-4 text-center">
             <MessagesSquare
-              className="mx-auto mb-5 text-accent"
-              size={38}
+              className="mx-auto mb-5 rounded-2xl bg-accent p-3 text-white shadow-lg shadow-blue-200"
+              size={56}
               strokeWidth={1.6}
             />
             <h1 className="text-[clamp(28px,3vw,36px)] font-medium">
@@ -77,7 +77,7 @@ export function ChatPage() {
           <div className="mx-auto mt-5 mb-auto grid w-[min(660px,100%-32px)] gap-2 md:grid-cols-2 md:gap-3">
             {suggestions.map(({ question, code }) => (
               <button
-                className="flex items-center gap-2.5 rounded-xl bg-[#f1f4f4] px-3 py-2 text-left hover:bg-tint md:py-3"
+                className="flex items-center gap-2.5 rounded-xl border border-rule bg-white shadow-xs px-3 py-2 text-left hover:bg-tint md:py-3"
                 key={code}
                 type="button"
                 onClick={() => handleSend(question)}

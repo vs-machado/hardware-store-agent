@@ -1,5 +1,6 @@
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useEffect, useRef } from "react";
+import { Button } from "../../shared/ui/Button.jsx";
 import { AdminAccess } from "./AdminAccess.jsx";
 import { ImportReview } from "./ImportReview.jsx";
 import { useInventoryImport } from "./useInventoryImport.js";
@@ -26,7 +27,7 @@ export function InventoryImportPage() {
   }, [stepIndex]);
 
   return (
-    <main className="mx-auto my-9 max-w-3xl px-4">
+    <main className="mx-auto my-9 w-full min-w-0 max-w-3xl px-4">
       <a
         href="#estoque"
         className="mb-6 inline-flex items-center gap-1.5 text-sm text-accent hover:underline"
@@ -49,7 +50,7 @@ export function InventoryImportPage() {
             aria-current={index === stepIndex ? "step" : undefined}
           >
             <span
-              className="grid size-6 place-items-center rounded-full bg-soft text-xs group-aria-[current=step]:bg-ink group-aria-[current=step]:text-white"
+              className="grid size-6 place-items-center rounded-full bg-soft text-xs group-aria-[current=step]:bg-accent group-aria-[current=step]:text-white"
               aria-hidden="true"
             >
               {index + 1}
@@ -62,7 +63,7 @@ export function InventoryImportPage() {
         ))}
       </ol>
       <section
-        className="rounded-xl border border-line p-5 sm:p-8"
+        className="panel p-5 sm:p-8"
         ref={panel}
         tabIndex={-1}
         aria-labelledby="step-title"
@@ -90,9 +91,9 @@ export function InventoryImportPage() {
             <p className="mt-1 mb-5 text-sm text-muted">
               Importação nº {preview.id} concluída.
             </p>
-            <button type="button" className="action" onClick={resetPreview}>
+            <Button type="button" onClick={resetPreview}>
               Nova importação
-            </button>
+            </Button>
           </>
         )}
         {error && (

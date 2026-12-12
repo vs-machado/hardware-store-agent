@@ -1,5 +1,7 @@
 import { Package } from "lucide-react";
 
+import { Badge } from "./ui/Badge.jsx";
+
 // Illustrations are specific to the synthetic catalog.
 const illustrations = {
   "001024": (
@@ -97,11 +99,15 @@ export function ProductIcon({ code }) {
 export function Availability({ quantity }) {
   const available = quantity > 0;
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ${available ? "bg-[#e7f6ee] text-[#14683c]" : "bg-[#f1f3f4] text-muted"}`}
+    <Badge
+      className={
+        available
+          ? "bg-emerald-100 text-emerald-800"
+          : "bg-rose-100 text-rose-800"
+      }
     >
       <span className="size-1.5 rounded-full bg-current opacity-80" />
       {available ? "Disponível" : "Indisponível"}
-    </span>
+    </Badge>
   );
 }

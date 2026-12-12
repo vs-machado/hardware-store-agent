@@ -1,5 +1,6 @@
 import { CalendarDays, FileUp, SearchX } from "lucide-react";
 import { products, snapshotDate } from "../../shared/demoInventory.js";
+import { Button } from "../../shared/ui/Button.jsx";
 import { CatalogFilters } from "./CatalogFilters.jsx";
 import { ProductTable } from "./ProductTable.jsx";
 import { useCatalog } from "./useCatalog.js";
@@ -8,7 +9,7 @@ export function CatalogPage() {
   const { query, setQuery, filters, matches, sort, sortBy, reset } =
     useCatalog(products);
   return (
-    <main className="page my-7 md:my-14">
+    <main className="page my-7 md:my-10">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1>Catálogo de estoque</h1>
@@ -16,14 +17,11 @@ export function CatalogPage() {
             <CalendarDays size={16} /> Último balanço de exemplo: {snapshotDate}
           </p>
         </div>
-        <div className="flex flex-wrap gap-2">
-          <a className="secondary" href="#enriquecimento">
-            Enriquecimento
-          </a>
-          <a className="action" href="#importar">
+        <Button asChild>
+          <a href="#importar">
             <FileUp size={18} /> Importar planilha
           </a>
-        </div>
+        </Button>
       </div>
       <CatalogFilters
         query={query}
@@ -35,9 +33,9 @@ export function CatalogPage() {
         <div className="grid justify-items-center gap-4 px-4 py-10 text-center text-muted">
           <SearchX size={26} />
           <p>Nenhum produto corresponde aos filtros.</p>
-          <button type="button" className="secondary" onClick={reset}>
+          <Button type="button" variant="outline" onClick={reset}>
             Limpar filtros
-          </button>
+          </Button>
         </div>
       )}
       <p className="mt-3.5 text-[13px] text-muted" role="status">

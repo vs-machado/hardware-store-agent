@@ -2,18 +2,19 @@
 
 @theme {
   --font-sans: "Inter Variable", system-ui, sans-serif;
-  --color-ink: #181d26;
+  --color-navy: #102446;
+  --color-ink: #132749;
   --color-muted: #596672;
   --color-line: #d7dbdd;
   --color-rule: #e7eaec;
-  --color-soft: #f6f8f9;
-  --color-accent: #016a71;
-  --color-tint: #e7f3f1;
+  --color-soft: #f1f5fb;
+  --color-accent: #2356d8;
+  --color-tint: #e7efff;
 }
 
 @layer base {
   body {
-    @apply text-ink antialiased;
+    @apply bg-[#f5f7fc] text-ink antialiased;
   }
   button {
     @apply min-h-11 cursor-pointer text-sm font-medium transition-colors disabled:cursor-not-allowed;
@@ -22,10 +23,10 @@
     @apply outline-2 outline-offset-2 outline-accent;
   }
   h1 {
-    @apply text-[clamp(27px,3vw,34px)] leading-tight font-[550] tracking-[-0.045em];
+    @apply text-[clamp(27px,3vw,34px)] leading-tight font-bold tracking-[-0.045em];
   }
   h2 {
-    @apply text-xl font-[550] tracking-tight;
+    @apply text-xl font-bold tracking-tight;
   }
   svg {
     @apply shrink-0;
@@ -33,17 +34,10 @@
 }
 
 @layer components {
+  .panel {
+    @apply rounded-2xl border border-rule bg-white shadow-sm;
+  }
   .page {
-    @apply mx-auto w-full max-w-[76rem] px-4 md:px-8;
-  }
-  .action,
-  .secondary {
-    @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-medium transition-colors;
-  }
-  .action {
-    @apply bg-ink text-white hover:bg-[#333840] disabled:bg-rule disabled:text-muted;
-  }
-  .secondary {
-    @apply border border-line bg-white text-ink hover:bg-soft;
+    @apply mx-auto w-full min-w-0 max-w-[80rem] px-4 md:px-8;
   }
 }

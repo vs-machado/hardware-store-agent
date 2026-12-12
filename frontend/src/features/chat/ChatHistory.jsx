@@ -1,5 +1,6 @@
 import { History, MessageSquare, Plus, X } from "lucide-react";
 import { useLayoutEffect, useRef } from "react";
+import { Button } from "../../shared/ui/Button.jsx";
 
 function ThreadList({ threads, activeId, onOpen }) {
   if (!threads.length)
@@ -15,7 +16,7 @@ function ThreadList({ threads, activeId, onOpen }) {
         return (
           <li key={id}>
             <button
-              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left font-normal text-muted hover:bg-rule focus-visible:-outline-offset-2 aria-[current=true]:bg-[#deeeeb] aria-[current=true]:font-medium aria-[current=true]:text-accent"
+              className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left font-normal text-muted hover:bg-rule focus-visible:-outline-offset-2 aria-[current=true]:bg-tint aria-[current=true]:font-medium aria-[current=true]:text-accent"
               type="button"
               title={title}
               aria-current={id === activeId ? "true" : undefined}
@@ -48,19 +49,20 @@ export function ChatHistory({ threads, activeId, onOpen, onNew }) {
     <ThreadList threads={threads} activeId={activeId} onOpen={select} />
   );
   const create = (
-    <button
+    <Button
       type="button"
-      className="secondary shrink-0 justify-start"
+      variant="outline"
+      className="shrink-0 justify-start"
       onClick={onNew}
     >
       <Plus size={18} /> Nova conversa
-    </button>
+    </Button>
   );
 
   return (
     <>
       <aside
-        className="hidden w-[clamp(232px,22vw,280px)] shrink-0 flex-col border-r border-rule bg-[#f5f7f7] px-4 pt-6 md:flex"
+        className="hidden w-[clamp(232px,22vw,280px)] shrink-0 flex-col border-r border-rule bg-white px-4 pt-6 md:flex"
         aria-label="Histórico de conversas"
       >
         {create}

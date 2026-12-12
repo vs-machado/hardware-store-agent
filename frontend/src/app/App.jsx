@@ -31,13 +31,15 @@ export function App() {
   }, [view]);
 
   return (
-    <div className={view === "chat" ? "flex h-dvh flex-col" : undefined}>
+    <div
+      className={`flex flex-col lg:flex-row ${view === "chat" ? "h-dvh" : "min-h-dvh"}`}
+    >
       <AppHeader view={view} />
       {view === "catalog" && <CatalogPage />}
       {view === "enrichment" && <EnrichmentPage />}
       {view === "import" && <InventoryImportPage />}
       {/* Keep the in-memory conversations alive across page changes. */}
-      <div className="min-h-0 flex-1" hidden={view !== "chat"}>
+      <div className="min-h-0 min-w-0 flex-1" hidden={view !== "chat"}>
         <ChatPage />
       </div>
     </div>
