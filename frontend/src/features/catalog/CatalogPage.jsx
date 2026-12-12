@@ -16,9 +16,14 @@ export function CatalogPage() {
             <CalendarDays size={16} /> Último balanço de exemplo: {snapshotDate}
           </p>
         </div>
-        <a className="action" href="#importar">
-          <FileUp size={18} /> Importar planilha
-        </a>
+        <div className="flex flex-wrap gap-2">
+          <a className="secondary" href="#enriquecimento">
+            Enriquecimento
+          </a>
+          <a className="action" href="#importar">
+            <FileUp size={18} /> Importar planilha
+          </a>
+        </div>
       </div>
       <CatalogFilters
         query={query}

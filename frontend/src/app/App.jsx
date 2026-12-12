@@ -1,16 +1,19 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { CatalogPage } from "../features/catalog/CatalogPage.jsx";
 import { ChatPage } from "../features/chat/ChatPage.jsx";
+import { EnrichmentPage } from "../features/enrichment/EnrichmentPage.jsx";
 import { InventoryImportPage } from "../features/inventory-import/InventoryImportPage.jsx";
 import { AppHeader } from "./AppHeader.jsx";
 
 const titles = {
+  enrichment: "Enriquecimento de produtos",
   catalog: "Estoque",
   import: "Importar estoque",
   chat: "Chat de balcão",
 };
 
 function currentView() {
+  if (window.location.hash === "#enriquecimento") return "enrichment";
   if (window.location.hash === "#chat") return "chat";
   if (window.location.hash === "#importar") return "import";
   return "catalog";
@@ -31,6 +34,7 @@ export function App() {
     <div className={view === "chat" ? "flex h-dvh flex-col" : undefined}>
       <AppHeader view={view} />
       {view === "catalog" && <CatalogPage />}
+      {view === "enrichment" && <EnrichmentPage />}
       {view === "import" && <InventoryImportPage />}
       {/* Keep the in-memory conversations alive across page changes. */}
       <div className="min-h-0 flex-1" hidden={view !== "chat"}>
