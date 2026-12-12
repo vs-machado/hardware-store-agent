@@ -1,0 +1,68 @@
+"""Claim work in short transactions and fence writes from expired workers."""
+
+from dataclasses import dataclass
+
+from sqlalchemy import text
+from sqlalchemy.orm import Session
+
+
+@dataclass(frozen=True)
+class Claim:
+    """Identify one lease by the immutable job ID and increasing attempt number."""
+
+    id: int
+    attempts: int
+    original_description: str
+    gtin: str | None
+
+
+def claim(session: Session) -> Claim | None:
+    """Reserve one due job, retiring repeatedly interrupted jobs along the way."""
+    statement = text("""
+        WITH candidate AS (
+            SELECT id FROM enrichment_jobs
+            WHERE status IN ('queued', 'running')
+              AND coalesce(lease_until, next_attempt_at) <= statement_timestamp()
+            ORDER BY coalesce(lease_until, next_attempt_at), id
+            LIMIT 1 FOR UPDATE SKIP LOCKED
+        )
+        UPDATE enrichment_jobs j SET
+            status = CASE WHEN attempts >= 3 THEN 'failed' ELSE 'running' END,
+            lease_until = CASE WHEN attempts < 3 THEN clock_timestamp() + interval '60 seconds' END,
+            error = CASE WHEN attempts >= 3 THEN 'LeaseExpired' END,
+            attempts = least(attempts + 1, 3), updated_at = clock_timestamp()
+        FROM candidate c, products p
+        WHERE j.id = c.id AND p.id = j.product_id
+        RETURNING j.id, j.attempts, j.status, p.original_description, p.gtin
+    """)
+    while row := session.execute(statement).first():
+        if row.status == "running":
+            return Claim(row.id, row.attempts, row.original_description, row.gtin)
+    return None
+
+
+def finish(
+    session: Session,
+    job: Claim,
+    *,
+    queries: list[str] | None = None,
+    error: str | None = None,
+) -> bool:
+    """Publish prepared queries or schedule a bounded retry if the lease still owns the job."""
+    if bool(queries) == bool(error):
+        raise ValueError("Provide either queries or an error code")
+    result = session.execute(
+        text("""
+            UPDATE enrichment_jobs SET
+                status = CASE WHEN CAST(:error AS text) IS NULL THEN 'ready'
+                              WHEN attempts >= 3 THEN 'failed' ELSE 'queued' END,
+                queries = :queries, error = :error, lease_until = NULL,
+                next_attempt_at = clock_timestamp() + interval '10 seconds' * attempts,
+                updated_at = clock_timestamp()
+            WHERE id = :id AND attempts = :attempts AND status = 'running'
+              AND lease_until > clock_timestamp()
+            RETURNING id
+        """),
+        dict(id=job.id, attempts=job.attempts, queries=queries, error=error),
+    )
+    return result.scalar_one_or_none() is not None

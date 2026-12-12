@@ -7,9 +7,11 @@ import pytest
 import xlwt
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import sessionmaker
 
+from backend.enrichment import worker
+from backend.enrichment.jobs import claim, finish
 from backend.main import app
 from backend.models.import_run import ImportRun
 from backend.models.product import Product
@@ -139,6 +141,10 @@ def test_snapshot_requires_admin_and_confirmation_then_applies_once(database):
             "004": True,
         }
     assert not list(uploads.iterdir())
+    with factory() as session:
+        assert session.execute(text("SELECT status FROM enrichment_jobs")).all() == [
+            ("queued",)
+        ]
 
 
 def test_catalog_changes_reject_stale_preview(database):
@@ -180,4 +186,44 @@ def test_failed_apply_rolls_back_flushed_catalog_changes(database, monkeypatch):
         assert len(list(session.scalars(select(Product)))) == 3
         assert all(product.active for product in session.scalars(select(Product)))
         assert session.get(ImportRun, run_id).status == "ready"
+        assert session.scalar(text("SELECT count(*) FROM enrichment_jobs")) == 3
     assert len(list(uploads.iterdir())) == 1
+
+
+def test_worker_rejects_stale_results_and_preserves_price_only_work(
+    database, monkeypatch
+):
+    factory, _ = database
+    monkeypatch.setattr(worker, "SessionFactory", factory)
+    with factory.begin() as session:
+        old = claim(session)
+        session.execute(text("UPDATE products SET original_description = 'Nut'"))
+        assert not finish(session, old, queries=["Washer"])
+        session.execute(text("UPDATE products SET gtin = '4006381333931'"))
+    assert all(worker.run_once() for _ in range(3))
+    with factory.begin() as session:
+        session.execute(text("UPDATE products SET price = 5, quantity = 2"))
+        rows = session.execute(text("SELECT status, queries FROM enrichment_jobs"))
+        assert rows.all() == [("ready", ["4006381333931", "Nut"])] * 3
+        session.execute(text("UPDATE products SET active = false"))
+        assert claim(session) is None
+        session.execute(text("UPDATE products SET active = true"))
+        assert claim(session) is not None
+
+
+def test_reclaim_and_retry_limit(database):
+    factory, _ = database
+    with factory.begin() as session:
+        session.execute(
+            text("UPDATE products SET active = false WHERE internal_code != '001'")
+        )
+        first = claim(session)
+        assert claim(session) is None
+        session.execute(text("UPDATE enrichment_jobs SET lease_until = now()"))
+        second = claim(session)
+        assert not finish(session, first, queries=["late"])
+        assert finish(session, second, error="TimeoutError")
+        assert claim(session) is None
+        session.execute(text("UPDATE enrichment_jobs SET next_attempt_at = now()"))
+        assert finish(session, claim(session), error="TimeoutError")
+        assert session.scalar(text("SELECT status FROM enrichment_jobs")) == "failed"
