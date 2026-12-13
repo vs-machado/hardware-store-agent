@@ -8,7 +8,7 @@ Follow the [project setup](../README.md#preview-in-the-browser) to apply the
 migrations, create an administrator, and start the local API. Open **“Importar
 planilha”** in Vite and choose an `.xls` export. Review the preview and select
 **“Aplicar estoque”** only after confirming that the export is complete.
-Vite proxies inventory requests to `127.0.0.1:8000`.
+Open **“Enriquecimento”** and sign in as an administrator to inspect product status, evidence, and failures. Vite proxies both admin features to `127.0.0.1:8000`.
 
 Open **“Chat”** and try **Vocês têm trena de 5 m?** to see a product card with
 price and availability. Answers are based on simple keyword matching against
@@ -28,7 +28,7 @@ The frontend uses vertical slices. Keep the page, components, hooks, and data
 access for a feature together in its directory under `src/features/`:
 
 - `catalog/`: product table, search, availability filters, and sorting.
-- `enrichment/` displays simulated progress, evidence and retry actions.
+- `enrichment/` displays progress, evidence, and failures from the enrichment API.
 - `chat/`: conversation history, messages, composer, and demo search.
 - `inventory-import/`: administrator access, workbook selection, review,
   confirmation, and requests to the inventory API.
@@ -57,6 +57,6 @@ From `frontend/`, run `npx playwright install chromium` once, then
 `npm run test:e2e`. To use an existing Chromium installation, set
 `CHROMIUM_PATH` to its executable instead. The suite starts its own Vite server
 on loopback port 5198 after a production build. It exercises desktop and mobile
-layouts with demo data and intercepts inventory requests with synthetic responses.
+layouts with demo data and intercepts admin requests with synthetic responses.
 See [counter chat evaluation](../docs/chat-evaluation.md) for the first round
 of questions and expected outcomes.

@@ -1,6 +1,5 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import {
@@ -18,9 +17,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { AdminAccess } from "../../shared/AdminAccess.jsx";
+import { adminAuthorization } from "../../shared/adminAuthorization.js";
 import { formatNumber, searchText } from "../../shared/format.js";
 import { StatusBadge } from "../../shared/StatusBadge.jsx";
-import { demoService } from "./demoService.js";
 import { EvidenceDialog } from "./EvidenceDialog.jsx";
 
 const CatalogAdmin = lazy(() => import("./CatalogAdmin.jsx"));
@@ -54,13 +54,9 @@ const states = {
   confirmed: { label: "Confirmado", tone: "positive" },
 };
 
-function AnalysisProgress({ rows }) {
-  const counts = Object.fromEntries(
-    Object.keys(states).map((key) => [
-      key,
-      rows.filter((row) => row.status === key).length,
-    ]),
-  );
+function AnalysisProgress({ counts }) {
+  const total =
+    counts.pending + counts.failed + counts.candidate + counts.confirmed;
   const analyzed = counts.confirmed + counts.candidate;
   return (
     <section
@@ -68,13 +64,12 @@ function AnalysisProgress({ rows }) {
       aria-label="Progresso"
     >
       <p className="font-medium">
-        {formatNumber(analyzed)} de {formatNumber(rows.length)} produtos
-        analisados
+        {formatNumber(analyzed)} de {formatNumber(total)} produtos analisados
       </p>
       <Progress
         aria-label="Produtos analisados"
         className="my-3 h-1.5"
-        value={rows.length ? (100 * analyzed) / rows.length : 0}
+        value={total ? (100 * analyzed) / total : 0}
       />
       <div className="grid auto-rows-fr grid-cols-2 gap-2 text-sm lg:grid-cols-4">
         {Object.entries(states).map(([key, state]) => (
@@ -87,80 +82,60 @@ function AnalysisProgress({ rows }) {
           </Badge>
         ))}
       </div>
+      <p className="mt-3 text-sm text-muted-foreground">
+        “Confirmado” indica que a identidade do produto foi verificada. Os
+        atributos ainda são provisórios.
+      </p>
     </section>
   );
 }
 
-export function EnrichmentPage({ service = demoService }) {
-  const [rows, setRows] = useState(null);
+export function EnrichmentPage() {
+  const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
-  const [busy, setBusy] = useState(null);
-  const [message, setMessage] = useState("");
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    let active = true;
-    service.list().then(
-      (data) => {
-        if (active) setRows(data);
-      },
-      () => {
-        if (active) setFailed(true);
-      },
-    );
-    return () => {
-      active = false;
-    };
-  }, [service]);
 
-  async function retry(code) {
-    setBusy(code);
-    setMessage("");
+  async function loadProducts(username, password) {
+    setLoading(true);
+    setError("");
     try {
-      const updated = await service.retry(code);
-      setRows((current) =>
-        current.map((row) => (row.code === code ? updated : row)),
-      );
-      setMessage(`Produto ${code} enviado para reprocessamento.`);
+      const response = await fetch("/admin/enrichment", {
+        headers: { Authorization: adminAuthorization(username, password) },
+      });
+      if (response.status === 401 || response.status === 403) {
+        setError("Entre com credenciais de administrador.");
+        return;
+      }
+      if (!response.ok) throw new Error();
+      setData(await response.json());
     } catch {
-      setMessage(
-        `Não foi possível reprocessar o produto ${code}. Tente novamente.`,
-      );
+      setError("Não foi possível carregar os produtos. Tente novamente.");
     } finally {
-      setBusy(null);
+      setLoading(false);
     }
   }
 
   const term = searchText(query);
-  const matches = rows?.filter(
+  const matches = data?.items.filter(
     (row) =>
       (status === "all" || row.status === status) &&
       searchText(`${row.code} ${row.name}`).includes(term),
   );
   return (
     <main className="page my-7 space-y-6 md:my-10">
-      <div>
-        <h1>Enriquecimento de produtos</h1>
-      </div>
+      <h1>Enriquecimento de produtos</h1>
       <CatalogPanel />
-      <div>
-        <h2>Análise de produtos</h2>
-        {service === demoService && (
-          <p className="mt-2 text-sm text-muted-foreground">
-            Dados simulados. O reprocessamento apenas devolve o produto à fila
-            de exemplo até a página ser recarregada.
-          </p>
-        )}
-      </div>
-      {failed ? (
-        <p role="alert">
-          Não foi possível carregar os produtos. Recarregue a página.
-        </p>
-      ) : !rows ? (
+      <h2>Análise de produtos</h2>
+      {error && <p role="alert">{error}</p>}
+      {loading ? (
         <p role="status">Carregando produtos…</p>
+      ) : !data ? (
+        <AdminAccess onContinue={loadProducts} />
       ) : (
         <>
-          <AnalysisProgress rows={rows} />
+          <AnalysisProgress counts={data.counts} />
           <div className="grid gap-4 text-sm sm:grid-cols-[1fr_15rem]">
             <label htmlFor="enrichment-search">
               Produto ou código
@@ -190,14 +165,11 @@ export function EnrichmentPage({ service = demoService }) {
             </div>
           </div>
           <div className="text-sm">
-            <p role="status" className="mb-2 text-muted-foreground">
-              {message}
-            </p>
             <div className="panel overflow-hidden">
               <Table className="w-full text-left lg:min-w-[680px]">
                 <TableHeader className="bg-muted/60 max-lg:sr-only">
                   <TableRow>
-                    {["Produto", "Situação", "Evidências ou falha", "Ação"].map(
+                    {["Produto", "Situação", "Evidências ou falha"].map(
                       (title) => (
                         <TableHead key={title} className="p-3 font-medium">
                           {title}
@@ -214,7 +186,7 @@ export function EnrichmentPage({ service = demoService }) {
                     >
                       <TableHead
                         scope="row"
-                        className="h-auto p-3 whitespace-normal font-medium"
+                        className="h-auto p-3 whitespace-normal wrap-anywhere font-medium"
                       >
                         {row.name}
                         <span className="block text-xs text-muted-foreground">
@@ -226,26 +198,15 @@ export function EnrichmentPage({ service = demoService }) {
                           {states[row.status].label}
                         </StatusBadge>
                       </TableCell>
-                      <TableCell className="px-3 whitespace-normal wrap-anywhere max-lg:text-[13px] lg:w-1/3 max-[360px]:col-span-2">
-                        {row.excerpt ? (
+                      <TableCell className="max-lg:col-span-full px-3 whitespace-normal wrap-anywhere max-lg:text-[13px] lg:w-1/3">
+                        {row.error && <p>{row.error}</p>}
+                        {row.excerpt || row.source ? (
                           <EvidenceDialog row={row} />
                         ) : (
-                          row.error || "Aguardando análise"
-                        )}
-                      </TableCell>
-                      <TableCell className="p-3 max-lg:justify-self-end max-[360px]:col-span-2 max-[360px]:justify-self-start">
-                        {row.status === "failed" ||
-                        row.status === "candidate" ? (
-                          <Button
-                            variant="outline"
-                            type="button"
-                            disabled={busy !== null}
-                            onClick={() => retry(row.code)}
-                          >
-                            {busy === row.code ? "Enviando…" : "Reprocessar"}
-                          </Button>
-                        ) : (
-                          <span className="max-lg:hidden">—</span>
+                          !row.error &&
+                          (row.status === "pending"
+                            ? "Aguardando análise"
+                            : "Sem detalhes disponíveis")
                         )}
                       </TableCell>
                     </TableRow>
@@ -255,7 +216,9 @@ export function EnrichmentPage({ service = demoService }) {
             </div>
             {!matches.length && (
               <p className="py-6 text-center text-muted-foreground">
-                Nenhum produto corresponde aos filtros.
+                {data.items.length
+                  ? "Nenhum produto corresponde aos filtros."
+                  : "Nenhum produto cadastrado."}
               </p>
             )}
           </div>

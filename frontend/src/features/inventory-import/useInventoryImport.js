@@ -1,10 +1,6 @@
 import { useState } from "react";
-import {
-  adminAuthorization,
-  applyInventory,
-  ImportError,
-  previewInventory,
-} from "./api.js";
+import { adminAuthorization } from "../../shared/adminAuthorization.js";
+import { applyInventory, ImportError, previewInventory } from "./api.js";
 
 export function useInventoryImport() {
   const [authorization, setAuthorization] = useState("");

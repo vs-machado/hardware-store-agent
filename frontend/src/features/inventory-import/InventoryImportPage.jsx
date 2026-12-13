@@ -1,7 +1,7 @@
 import { ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { AdminAccess } from "./AdminAccess.jsx";
+import { AdminAccess } from "../../shared/AdminAccess.jsx";
 import { ImportReview } from "./ImportReview.jsx";
 import { useInventoryImport } from "./useInventoryImport.js";
 import { WorkbookPicker } from "./WorkbookPicker.jsx";
