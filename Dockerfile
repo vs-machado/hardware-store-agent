@@ -17,7 +17,7 @@ COPY --from=python-deps /opt/venv /opt/venv
 COPY backend/ ./backend/
 COPY alembic.ini ./
 COPY migrations/ ./migrations/
-RUN install -d -m 0700 -o nobody -g nogroup /var/lib/hardware-store/imports
+RUN install -d -m 0700 -o nobody -g nogroup /var/lib/hardware-store/imports /var/lib/hardware-store/catalogs
 USER nobody
 CMD ["python", "-c", "import fastapi, psycopg, xlrd; print('Backend dependencies OK')"]
 
@@ -27,7 +27,7 @@ RUN uv sync --locked --no-dev --group worker --no-cache --python /usr/local/bin/
     && apt-get update && apt-get install -y --no-install-recommends libatomic1 \
     && playwright install --with-deps --only-shell chromium \
     && rm -rf /var/lib/apt/lists/* \
-    && install -d -m 0700 -o nobody -g nogroup /tmp/worker
+    && install -d -m 0700 -o nobody -g nogroup /tmp/worker /var/lib/hardware-store/catalogs
 COPY backend/ ./backend/
 USER nobody
 

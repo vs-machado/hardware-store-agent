@@ -25,6 +25,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - inventory_uploads:/var/lib/hardware-store/imports
+      - catalog_uploads:/var/lib/hardware-store/catalogs
     environment:
       IMPORT_UPLOAD_DIR: /var/lib/hardware-store/imports
       PGHOST: db
@@ -54,6 +55,8 @@ services:
       context: .
       target: worker
     command: ["python", "-m", "backend.enrichment.worker"]
+    volumes:
+      - catalog_uploads:/var/lib/hardware-store/catalogs:ro
     restart: unless-stopped
     depends_on:
       searxng:
@@ -76,3 +79,4 @@ services:
 volumes:
   postgres_data:
   inventory_uploads:
+  catalog_uploads:

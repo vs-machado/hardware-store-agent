@@ -89,13 +89,43 @@ The API currently uses HTTP Basic with Argon2id password hashes. Compose publish
 
 ## Product enrichment
 
-The current worker discovers HTML sources and saves provisional evidence for
-review. The “Enriquecimento” dashboard uses simulated data. The
-[enrichment plan](docs/enrichment-plan.md) describes the next steps and the
-254-product pilot. The planned workflow starts with local manufacturer
-catalogs, then tries selected VTEX suppliers and official sites. LLM
-suggestions come last and remain separate from documented facts.
-These stages are not enabled by the setup below.
+### Manufacturer catalogs
+
+After updating the checkout, rebuild the API, apply migration 0007 and start
+the worker. Restart the API and Vite as described in [Preview in the browser](#preview-in-the-browser).
+
+```sh
+docker compose build backend
+docker compose run --rm backend alembic upgrade head
+docker compose up -d --build worker
+```
+
+In “Enriquecimento”, expand “Catálogos PDF · Administração” and sign in as
+an administrator. Choose a PDF you have permission to process, enter “Marca”,
+“Edição” and a public “URL de origem”, then select “Enviar catálogo”. The URL
+is provenance only. Avoid signed links and secrets. The API never fetches it.
+
+- `POST /admin/catalogs?brand=Atlas&edition=2025&source_url=https%3A%2F%2Fexample.org%2Fatlas.pdf`
+  accepts raw `application/pdf` up to 200 MiB and returns HTTP 202. Uploading
+  identical bytes for the same normalized brand returns the original record,
+  including its original edition, URL and status.
+- `GET /admin/catalogs` lists the last 50 uploads. Poll `GET /admin/catalogs/{id}`
+  for `pending`, `ready` or `failed`. Pending includes extraction in progress.
+- `GET /admin/catalogs/{id}/pages/{number}` returns untrusted native text for a
+  one-based PDF page after extraction. An empty string marks a page without
+  native text. The count includes blank pages. No OCR runs.
+
+Compose stores PDFs in the shared `catalog_uploads` volume and extracted text
+in PostgreSQL. Outside Compose, set `CATALOG_UPLOAD_DIR` to the same directory
+for both processes. The worker reads one document per iteration in a separate
+process with a 120-second timeout. Documents over 2,000 pages, 500,000 characters
+per page or 25 million characters total fail without publishing partial pages.
+Keep the database and volume together when backing up or restoring.
+
+Catalog ingestion does not yet associate pages with inventory or change chat
+answers. The product analysis section still uses simulated data. The
+[enrichment plan](docs/enrichment-plan.md) covers matching, fallback sources
+and the 254-product pilot.
 
 ## Enrichment worker
 
@@ -113,8 +143,7 @@ request exclusion of Mercado Livre. The worker also filters excluded domains
 before counting candidates and checks every redirect before connecting.
 
 The worker fetches public HTML and uses offline Chromium and Crawl4AI to
-extract Markdown. PDF and
-JavaScript-only content are unsupported. Each attempt fetches at most three distinct
+extract Markdown. Web discovery skips PDF links and does not render JavaScript. Each attempt fetches at most three distinct
 URLs. The worker discards identity mismatches and prefers confirmed matches over
 uncertain ones. A `ready` job holds one `candidate` with the source URL, title,
 Markdown, identity verdict, provisional attributes and conflicting field names.

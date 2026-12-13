@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,6 +22,27 @@ import { formatNumber, searchText } from "../../shared/format.js";
 import { StatusBadge } from "../../shared/StatusBadge.jsx";
 import { demoService } from "./demoService.js";
 import { EvidenceDialog } from "./EvidenceDialog.jsx";
+
+const CatalogAdmin = lazy(() => import("./CatalogAdmin.jsx"));
+
+function CatalogPanel() {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="panel p-4 md:p-6"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary className="cursor-pointer font-medium">
+        Catálogos PDF · Administração
+      </summary>
+      {open && (
+        <Suspense fallback={<p>Carregando…</p>}>
+          <CatalogAdmin />
+        </Suspense>
+      )}
+    </details>
+  );
+}
 
 const states = {
   pending: { label: "Pendente", tone: "neutral" },
@@ -120,6 +141,10 @@ export function EnrichmentPage({ service = demoService }) {
     <main className="page my-7 space-y-6 md:my-10">
       <div>
         <h1>Enriquecimento de produtos</h1>
+      </div>
+      <CatalogPanel />
+      <div>
+        <h2>Análise de produtos</h2>
         {service === demoService && (
           <p className="mt-2 text-sm text-muted-foreground">
             Dados simulados. O reprocessamento apenas devolve o produto à fila
