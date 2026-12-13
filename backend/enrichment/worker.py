@@ -17,6 +17,7 @@ from backend.enrichment.jobs import Claim, claim, finish
 from backend.gtin import canonical_gtin
 from backend.scraping.crawl import crawl
 from backend.scraping.search import search
+from backend.services.catalogs import process_catalog
 
 
 def prepare_queries(job: Claim) -> list[str]:
@@ -109,7 +110,8 @@ def main() -> None:
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
     while not stop.is_set():
-        if not run_once():
+        processed_catalog = process_catalog()
+        if not stop.is_set() and not run_once() and not processed_catalog:
             stop.wait(3)
 
 

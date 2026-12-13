@@ -7,12 +7,14 @@ separately from the ability to identify a SKU.
 ## Current baseline
 
 The [worker](../README.md#enrichment-worker) searches public HTML and stores a
-candidate for review. The catalog workflow below was piloted outside the app.
-The “Enriquecimento” screen still uses simulated data.
+candidate for review. [Catalog ingestion](../README.md#manufacturer-catalogs) now accepts PDF uploads
+and publishes page text separately from product jobs. The “Enriquecimento”
+screen shows real upload status alongside simulated product analysis. The next
+step is matching inventory rows to extracted pages.
 
 ## Implementation order
 
-1. **Import manufacturer documents on demand.** Start with text-based catalogs
+1. **Import manufacturer documents on demand (implemented).** Start with text-based catalogs
    and technical sheets for Atlas, Vonder and Pevilon. Check reuse terms, then
    record the brand, source URL, edition, file hash and page numbers. Reuse
    unchanged documents across inventory imports. Flag image-only pages for
