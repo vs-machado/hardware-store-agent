@@ -87,6 +87,16 @@ Use the address printed by Vite and sign in with the administrator credentials. 
 
 The API currently uses HTTP Basic with Argon2id password hashes. Compose publishes it on loopback for local development. Use HTTPS and production authentication protections before making it remotely accessible. Stage uploads in the `inventory_uploads` volume. Run `docker compose run --rm backend python -m backend.services.inventory` periodically to remove unconfirmed uploads after 24 hours.
 
+## Product enrichment
+
+The current worker discovers HTML sources and saves provisional evidence for
+review. The “Enriquecimento” dashboard uses simulated data. The
+[enrichment plan](docs/enrichment-plan.md) describes the next steps and the
+254-product pilot. The planned workflow starts with local manufacturer
+catalogs, then tries selected VTEX suppliers and official sites. LLM
+suggestions come last and remain separate from documented facts.
+These stages are not enabled by the setup below.
+
 ## Enrichment worker
 
 After `alembic upgrade head`, run `docker compose up -d --build worker`.
@@ -98,8 +108,12 @@ Workers poll every three seconds, reclaim expired 60-second leases and allow
 three attempts. Inspect progress with `SELECT status, count(*) FROM enrichment_jobs GROUP BY status;`.
 Stop existing workers before migration 0006, which requeues query-only jobs.
 Compose starts a private SearXNG service with JSON search enabled. Workers send
-a valid GTIN first and fall back to the original description. The worker fetches
-public HTML and uses offline Chromium and Crawl4AI to extract Markdown. PDF and
+a valid GTIN first and fall back to the original description. Search queries
+request exclusion of Mercado Livre. The worker also filters excluded domains
+before counting candidates and checks every redirect before connecting.
+
+The worker fetches public HTML and uses offline Chromium and Crawl4AI to
+extract Markdown. PDF and
 JavaScript-only content are unsupported. Each attempt fetches at most three distinct
 URLs. The worker discards identity mismatches and prefers confirmed matches over
 uncertain ones. A `ready` job holds one `candidate` with the source URL, title,

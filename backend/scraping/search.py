@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import httpx
 
-from backend.scraping.sources import source_url
+from backend.scraping.sources import EXCLUDED_DOMAINS, source_url
 
 
 @dataclass(frozen=True)
@@ -29,7 +29,7 @@ async def search(query: str, limit: int = 5) -> list[SearchResult]:
         return []
     base = os.getenv("SEARXNG_URL", "http://searxng:8080").rstrip("/")
     params = {
-        "q": query,
+        "q": " ".join([query, *(f"-site:{domain}" for domain in EXCLUDED_DOMAINS)]),
         "format": "json",
         "language": "pt-BR",
         "categories": "general",
