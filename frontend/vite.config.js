@@ -10,6 +10,7 @@ export default defineConfig({
     proxy: {
       "/admin/catalogs": "http://127.0.0.1:8000",
       "/admin/imports": "http://127.0.0.1:8000",
+      "/admin/enrichment": "http://127.0.0.1:8000",
     },
   },
 });

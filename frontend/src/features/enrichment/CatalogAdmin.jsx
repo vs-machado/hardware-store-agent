@@ -1,10 +1,10 @@
 import { useEffect, useEffectEvent, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { AdminAccess } from "../../shared/AdminAccess.jsx";
+import { adminAuthorization } from "../../shared/adminAuthorization.js";
 import { formatNumber } from "../../shared/format.js";
 import { StatusBadge } from "../../shared/StatusBadge.jsx";
-import { AdminAccess } from "../inventory-import/AdminAccess.jsx";
-import { adminAuthorization } from "../inventory-import/api.js";
 
 const states = {
   pending: ["Pendente", "neutral"],

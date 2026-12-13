@@ -8,10 +8,6 @@ export class ImportError extends Error {
   }
 }
 
-export function adminAuthorization(username, password) {
-  return `Basic ${btoa(`${username}:${password}`)}`;
-}
-
 async function postImport(path, authorization, body, contentType) {
   const response = await fetch(`/admin/imports/${path}`, {
     method: "POST",

@@ -36,10 +36,14 @@ export function EvidenceDialog({ row }) {
           </p>
         )}
         <figure className="space-y-2 text-sm">
-          <figcaption className="font-medium">{row.source}</figcaption>
-          <blockquote className="border-l-2 border-primary/40 pl-3 leading-6">
-            {row.excerpt}
-          </blockquote>
+          {row.source && (
+            <figcaption className="font-medium">{row.source}</figcaption>
+          )}
+          {row.excerpt && (
+            <blockquote className="border-l-2 border-primary/40 pl-3 leading-6">
+              {row.excerpt}
+            </blockquote>
+          )}
         </figure>
       </DialogContent>
     </Dialog>
