@@ -142,6 +142,12 @@ a valid GTIN first and fall back to the original description. Search queries
 request exclusion of Mercado Livre. The worker also filters excluded domains
 before counting candidates and checks every redirect before connecting.
 
+Migration 0008 adds `enrichment_jobs.search_results`. Each completed attempt
+replaces the list with up to five distinct URLs in search order, including
+titles and snippets, even when no page qualifies. These unverified hits may
+include PDFs and pages the worker never visited. They are separate from the
+selected candidate and never serve as product evidence.
+
 The worker fetches public HTML and uses offline Chromium and Crawl4AI to
 extract Markdown. Web discovery skips PDF links and does not render JavaScript. Each attempt fetches at most three distinct
 URLs. The worker discards identity mismatches and prefers confirmed matches over

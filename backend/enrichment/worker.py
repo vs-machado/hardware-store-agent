@@ -16,7 +16,7 @@ from backend.enrichment.identity import assess_identity
 from backend.enrichment.jobs import Claim, claim, finish
 from backend.gtin import canonical_gtin
 from backend.scraping.crawl import crawl
-from backend.scraping.search import search
+from backend.scraping.search import SearchResult, search
 from backend.services.catalogs import process_catalog
 
 
@@ -35,11 +35,18 @@ class NoReadableSource(Exception):
     """No readable candidate survived identity checks."""
 
 
-async def _source_urls(queries: list[str]) -> AsyncIterator[str]:
+async def _source_urls(
+    queries: list[str], results: dict[str, SearchResult]
+) -> AsyncIterator[str]:
     # Reserve one of the three fetches for the description if GTIN lookup fails.
     seen = set()
     for index, query in enumerate(queries):
-        for hit in await search(query):
+        hits = await search(query)
+        for hit in hits:
+            if len(results) >= 5:
+                break
+            results.setdefault(hit.url, hit)
+        for hit in hits:
             if hit.url in seen or urlsplit(hit.url).path.lower().endswith(".pdf"):
                 continue
             seen.add(hit.url)
@@ -50,10 +57,12 @@ async def _source_urls(queries: list[str]) -> AsyncIterator[str]:
                 break
 
 
-async def discover(job: Claim, queries: list[str]) -> Candidate:
+async def discover(
+    job: Claim, queries: list[str], results: dict[str, SearchResult] | None = None
+) -> Candidate:
     """Prefer a matching source and keep inconclusive evidence for review only."""
     fallback = None
-    async for url in _source_urls(queries):
+    async for url in _source_urls(queries, results if results is not None else {}):
         try:
             page = await crawl(url)
         except (
@@ -79,9 +88,11 @@ async def discover(job: Claim, queries: list[str]) -> Candidate:
     raise NoReadableSource
 
 
-async def _within_lease(job: Claim, queries: list[str]) -> Candidate:
+async def _within_lease(
+    job: Claim, queries: list[str], results: dict[str, SearchResult]
+) -> Candidate:
     # Leave time to close Chromium and record failures before the 60s lease ends.
-    return await asyncio.wait_for(discover(job, queries), timeout=50)
+    return await asyncio.wait_for(discover(job, queries, results), timeout=50)
 
 
 def run_once() -> bool:
@@ -90,17 +101,24 @@ def run_once() -> bool:
         job = claim(session)
     if job is None:
         return False
+    results: dict[str, SearchResult] = {}
     try:
         queries = prepare_queries(job)
-        candidate = asyncio.run(_within_lease(job, queries))
+        candidate = asyncio.run(_within_lease(job, queries, results))
     except Exception as exc:
         code = type(exc).__name__
         logging.warning("Job %d attempt %d: %s", job.id, job.attempts, code)
         with SessionFactory.begin() as session:
-            finish(session, job, error=code)
+            finish(session, job, search_results=list(results.values()), error=code)
     else:
         with SessionFactory.begin() as session:
-            finish(session, job, queries=queries, candidate=candidate)
+            finish(
+                session,
+                job,
+                search_results=list(results.values()),
+                queries=queries,
+                candidate=candidate,
+            )
     return True
 
 

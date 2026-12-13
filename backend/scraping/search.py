@@ -19,7 +19,7 @@ class SearchResult:
 
 
 def _text(value: object, size: int) -> str:
-    return value.strip()[:size] if isinstance(value, str) else ""
+    return value.replace("\x00", "").strip()[:size] if isinstance(value, str) else ""
 
 
 async def search(query: str, limit: int = 5) -> list[SearchResult]:
