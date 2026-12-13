@@ -1,11 +1,13 @@
 """Claim work in short transactions and fence writes from expired workers."""
 
-from dataclasses import dataclass
+import json
+from dataclasses import asdict, dataclass
 
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from backend.enrichment.extraction import Candidate
+from backend.scraping.search import SearchResult
 
 
 @dataclass(frozen=True)
@@ -47,6 +49,7 @@ def finish(
     session: Session,
     job: Claim,
     *,
+    search_results: list[SearchResult] | None = None,
     queries: list[str] | None = None,
     candidate: Candidate | None = None,
     error: str | None = None,
@@ -62,6 +65,7 @@ def finish(
             UPDATE enrichment_jobs SET
                 status = CASE WHEN CAST(:error AS text) IS NULL THEN 'ready'
                               WHEN attempts >= 3 THEN 'failed' ELSE 'queued' END,
+                search_results = CAST(:search_results AS jsonb),
                 queries = :queries, candidate = CAST(:candidate AS jsonb),
                 error = :error, lease_until = NULL,
                 next_attempt_at = clock_timestamp() + interval '10 seconds' * attempts,
@@ -73,6 +77,7 @@ def finish(
         dict(
             id=job.id,
             attempts=job.attempts,
+            search_results=json.dumps([asdict(hit) for hit in search_results or []]),
             queries=queries,
             error=error,
             candidate=candidate.model_dump_json() if candidate else None,

@@ -205,7 +205,7 @@ def test_worker_rejects_stale_results_and_preserves_price_only_work(
 ):
     factory, _ = database
     monkeypatch.setattr(worker, "SessionFactory", factory)
-    hit = SearchResult(_PAGE.url, _PAGE.title, "")
+    hit = SearchResult(_PAGE.url, _PAGE.title, "Aço")
     monkeypatch.setattr(worker, "search", AsyncMock(side_effect=[[], [hit]] * 3))
     monkeypatch.setattr(worker, "crawl", AsyncMock(return_value=_PAGE))
     with factory.begin() as session:
@@ -224,6 +224,9 @@ def test_worker_rejects_stale_results_and_preserves_price_only_work(
         rows = session.execute(
             text("SELECT status, queries, candidate->>'markdown' FROM enrichment_jobs")
         )
+        assert session.scalar(text("SELECT search_results FROM enrichment_jobs")) == [
+            {"url": _PAGE.url, "title": _PAGE.title, "snippet": "Aço"}
+        ]
         assert rows.all() == [("ready", ["4006381333931", "Nut"], _PAGE.markdown)] * 3
         assert (
             session.scalar(
@@ -287,3 +290,32 @@ def test_gtin_import_requeues_and_invalidates_stale_knowledge(database):
         assert product.enrichment == {} and product.enrichment_status == "pending"
         new = claim(session)
         assert new.id != old.id and new.gtin == "7894900011517"
+
+
+def test_failed_discovery_retains_ranked_hits_until_next_attempt(database, monkeypatch):
+    factory, _ = database
+    monkeypatch.setattr(worker, "SessionFactory", factory)
+    hits = [
+        SearchResult(f"https://example.org/{i}", str(i), "Trecho") for i in range(6)
+    ]
+    search = AsyncMock(side_effect=[hits[:2], hits[1:], [], []])
+    crawl = AsyncMock(side_effect=TimeoutError)
+    monkeypatch.setattr(worker, "search", search)
+    monkeypatch.setattr(worker, "crawl", crawl)
+    with factory.begin() as session:
+        session.execute(
+            text("UPDATE products SET active = false WHERE internal_code != '001'")
+        )
+        session.execute(text("UPDATE products SET gtin = '4006381333931' WHERE active"))
+    assert worker.run_once()
+    assert crawl.await_count == 3
+    results = text("SELECT search_results FROM enrichment_jobs")
+    with factory.begin() as session:
+        assert session.scalar(results) == [
+            {"url": hit.url, "title": hit.title, "snippet": hit.snippet}
+            for hit in hits[:5]
+        ]
+        session.execute(text("UPDATE enrichment_jobs SET next_attempt_at = now()"))
+    assert worker.run_once()
+    with factory() as session:
+        assert session.scalar(results) == []

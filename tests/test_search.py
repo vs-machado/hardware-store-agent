@@ -31,7 +31,7 @@ def test_discovery_filters_and_limits_after_deduplication(monkeypatch):
                     {
                         "url": "https://example.org/a#spec",
                         "title": "A",
-                        "content": "Ficha",
+                        "content": "Fi\x00cha",
                     },
                     {"url": "https://example.org/a"},
                     {"url": "https://example.org/b"},
