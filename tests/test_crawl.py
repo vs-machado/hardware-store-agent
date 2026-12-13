@@ -29,6 +29,21 @@ def test_reject_invalid_source(url):
         asyncio.run(crawl(url))
 
 
+def test_excluded_redirect_stops_before_dns(monkeypatch):
+    resolve = AsyncMock(return_value="93.184.216.34")
+    monkeypatch.setattr("backend.scraping.sources._resolve", resolve)
+
+    async def redirect(self, request):
+        return httpx.Response(
+            302, headers={"Location": "https://WWW.MercadoLivre.com.br./p"}
+        )
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", redirect)
+    with pytest.raises(ValueError, match="Excluded source"):
+        asyncio.run(fetch_html("https://example.org/"))
+    resolve.assert_awaited_once_with("example.org")
+
+
 def test_redirect_checks_every_dns_answer(monkeypatch):
     def resolve(host, *args, **kwargs):
         ips = ["93.184.216.34"]
@@ -76,6 +91,10 @@ def test_search_to_markdown(monkeypatch):
             return httpx.Response(
                 200, json={"results": [{"url": "https://example.org/item"}]}
             )
+        assert request.headers["user-agent"].startswith("HardwareStoreAgent/")
+        assert request.headers["accept"] == "text/html,application/xhtml+xml"
+        assert request.headers["accept-language"] == "pt-BR,pt;q=0.9"
+        assert request.headers["accept-encoding"] == "identity"
         if request.url.path == "/item":
             return httpx.Response(301, headers={"Location": "/final"})
         assert request.url.path == "/final"

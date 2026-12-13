@@ -15,12 +15,17 @@ def test_discovery_filters_and_limits_after_deduplication(monkeypatch):
         assert request.url.path == "/base/search"
         assert request.url.params["language"] == "pt-BR"
         assert request.url.params["format"] == "json"
-        assert request.url.params["q"] == "parafuso 1/2 & porca"
+        assert request.url.params["q"].startswith(
+            "parafuso 1/2 & porca -site:mercadolivre.com.br"
+        )
         return httpx.Response(
             200,
             json={
                 "results": [
                     None,
+                    {"url": "https://lista.mercadolivre.com.br/produto"},
+                    {"url": "https://mercadolivre.com.br/"},
+                    {"url": "https://meli.la/abc"},
                     {"url": "file:///tmp"},
                     {"url": "http://127.0.0.1/"},
                     {

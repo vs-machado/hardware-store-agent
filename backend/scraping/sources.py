@@ -6,6 +6,13 @@ from ipaddress import ip_address
 
 import httpx
 
+EXCLUDED_DOMAINS = (
+    "mercadolivre.com.br",
+    "mercadolivre.com",
+    "mercadolibre.com",
+    "meli.la",
+)
+
 
 def _check_ip(value: str) -> None:
     address = ip_address(value)
@@ -31,6 +38,10 @@ def source_url(value: str) -> httpx.URL:
         or host.endswith((".localhost", ".local", ".internal"))
     ):
         raise ValueError("Invalid source URL")
+    if any(
+        host == domain or host.endswith("." + domain) for domain in EXCLUDED_DOMAINS
+    ):
+        raise ValueError("Excluded source domain")
     if ":" in host or host.replace(".", "").isdigit():
         _check_ip(host)
     elif "." not in host:
@@ -60,7 +71,13 @@ async def fetch_html(value: str) -> tuple[str, str]:
             async with client.stream(
                 "GET",
                 url.copy_with(host=address),
-                headers={"Host": url.netloc.decode(), "Accept-Encoding": "identity"},
+                headers={
+                    "Host": url.netloc.decode(),
+                    "User-Agent": "HardwareStoreAgent/0.1 (product catalog crawler)",
+                    "Accept": "text/html,application/xhtml+xml",
+                    "Accept-Language": "pt-BR,pt;q=0.9",
+                    "Accept-Encoding": "identity",
+                },
                 extensions={"sni_hostname": host},
             ) as response:
                 if response.has_redirect_location:
