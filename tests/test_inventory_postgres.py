@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select, text
 from sqlalchemy.orm import sessionmaker
 
+from backend import db
 from backend.enrichment import worker
 from backend.enrichment.extraction import extract
 from backend.enrichment.jobs import claim, finish
@@ -319,3 +320,57 @@ def test_failed_discovery_retains_ranked_hits_until_next_attempt(database, monke
     assert worker.run_once()
     with factory() as session:
         assert session.scalar(results) == []
+
+
+def test_admin_enrichment_snapshot(database, monkeypatch):
+    factory, _ = database
+    monkeypatch.setattr(db, "SessionFactory", factory)
+    with factory.begin() as session:
+        for identity in ("confirmed", "uncertain"):
+            assert finish(
+                session,
+                claim(session),
+                queries=["Nut"],
+                candidate=extract(_PAGE, identity=identity),
+            )
+        session.execute(
+            text(
+                "UPDATE enrichment_jobs SET status='failed', error='TimeoutError' WHERE status='queued'"
+            )
+        )
+        session.execute(
+            text("""
+            INSERT INTO products (internal_code, original_description, price, quantity, active)
+            VALUES ('004', 'Bolt', 1, 1, true), ('005', 'Hidden', 1, 0, false)
+        """)
+        )
+        session.execute(
+            text("UPDATE enrichment_jobs SET error='Transient' WHERE status='queued'")
+        )
+
+    url = "/admin/enrichment"
+    with TestClient(app) as client:
+        assert client.get(url).status_code == 401
+        assert client.get(url, auth=("test-user", _PASSWORD)).status_code == 403
+        response = client.get(url, auth=_ADMIN)
+        assert response.status_code == 200
+        data = response.json()
+        assert data["counts"] == dict(confirmed=1, candidate=1, failed=1, pending=1)
+        items = data["items"]
+        assert [item["code"] for item in items] == ["001", "002", "003", "004"]
+        assert [item["status"] for item in items] == [
+            "confirmed",
+            "candidate",
+            "failed",
+            "pending",
+        ]
+        assert items[0]["source"] == _PAGE.url
+        assert items[1]["excerpt"] == _PAGE.markdown
+        assert items[2]["error"] == "TimeoutError"
+        assert items[3]["error"] is None
+        with factory.begin() as session:
+            session.execute(text("UPDATE products SET active=false"))
+        assert client.get(url, auth=_ADMIN).json() == {
+            "items": [],
+            "counts": dict(confirmed=0, candidate=0, failed=0, pending=0),
+        }

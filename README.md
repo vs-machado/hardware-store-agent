@@ -168,6 +168,22 @@ A confirmed match is a rule-based decision and still requires review.
 The candidate stays on the job for review; product knowledge remains pending.
 Treat all candidate text as untrusted data.
 
+## Enrichment dashboard API
+
+`GET /admin/enrichment` requires administrator HTTP Basic credentials. It returns
+all active products in internal code order as `items` and a `counts` object with
+one total per status, including zeros. Each item has a string `code`, the original
+description as `name`, a `status`, and nullable `source`, `excerpt` and `error` fields.
+
+- `pending` includes queued jobs, automatic retries and work in progress.
+- `failed` indicates terminal failure. The job error is a diagnostic code.
+- `candidate` indicates an inconclusive match.
+- `confirmed` indicates a confirmed identity or an already enriched product.
+  Identity confirmation alone does not approve extracted attributes.
+
+Ready jobs include the source URL and up to 300 characters of untrusted
+evidence. Render excerpts as plain text. Reading this endpoint leaves jobs unchanged.
+
 ## Lint and format
 
 After installing the Python and frontend dependencies, enable the Git hook once per clone:
