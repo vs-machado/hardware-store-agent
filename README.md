@@ -42,7 +42,7 @@ For the frontend, use Node.js 20.19 or later in the 20.x series, or Node.js 22.1
 npm --prefix frontend ci
 ```
 
-The resolved dependency versions are recorded in `uv.lock` and `frontend/package-lock.json`. The backend uses LlamaIndex Core and the `PGVectorStore` integration. The embedding and generation models have not yet been selected. The `pgvector` Python package does not install the extension on the PostgreSQL server.
+The resolved dependency versions are recorded in `uv.lock` and `frontend/package-lock.json`. The backend uses LlamaIndex Core and the `PGVectorStore` integration. The optional semantic worker uses local multilingual E5 embeddings and a configurable chat model. The `pgvector` Python package does not install the extension on the PostgreSQL server.
 
 ## Validate an inventory export
 
@@ -87,7 +87,67 @@ Use the address printed by Vite and sign in with the administrator credentials. 
 
 The API currently uses HTTP Basic with Argon2id password hashes. Compose publishes it on loopback for local development. Use HTTPS and production authentication protections before making it remotely accessible. Stage uploads in the `inventory_uploads` volume. Run `docker compose run --rm backend python -m backend.services.inventory` periodically to remove unconfirmed uploads after 24 hours.
 
+With the inventory browser integration installed, open “Estoque” to browse the current database, inspect sources and distinguish documented applications from suggestions. Chat still uses sample data. If port 8000 is occupied, start the backend with `docker compose run --rm -p 127.0.0.1:8100:8000 backend uvicorn backend.main:app --host 0.0.0.0` and run `STORE_API_PORT=8100 npm --prefix frontend run dev`.
+
 ## Product enrichment
+
+### Background semantic enrichment
+
+Apply `alembic upgrade head` before starting the updated API or either worker.
+The discovery worker collects provisional evidence. The separate semantic
+worker handles every active SKU after discovery reaches a terminal state
+or immediately when the SKU already has reviewed knowledge. Run both for
+new inventories. Prices and positive stock changes do not trigger generation.
+
+Select one provider with `ENRICHMENT_PROVIDER`. The semantic worker is
+opt-in. It never switches providers after a failure. Restart it after
+changing the provider, credentials or model.
+
+| Provider | Authentication | Model and endpoint |
+| --- | --- | --- |
+| `codex` (default) | ChatGPT login in the store's Codex home | Leave `ENRICHMENT_CHAT_MODEL` blank for the CLI default or set a Codex model. No key or URL is needed. |
+| `openrouter` | Set `ENRICHMENT_CHAT_KEY` to the OpenRouter token | Set `ENRICHMENT_CHAT_MODEL` to the provider/model ID. The endpoint is fixed to `https://openrouter.ai/api/v1/chat/completions`. |
+| `compatible` | Optional `ENRICHMENT_CHAT_KEY` | Set both `ENRICHMENT_CHAT_MODEL` and the full trusted `ENRICHMENT_CHAT_URL`. |
+
+For HTTP providers, select a model supporting JSON object responses. The
+selected provider receives product descriptions, GTINs, reviewed evidence,
+reviewed synonyms and eligible candidate attributes. Keep keys out of Git.
+Local E5 files are required for all three providers.
+
+```sh
+mkdir -p .worktools/e5
+base=https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78
+curl -fL "$base/tokenizer.json" -o .worktools/e5/tokenizer.json
+curl -fL "$base/onnx/model_quantized.onnx" -o .worktools/e5/model_quantized.onnx
+docker compose --profile semantic build semantic
+# Codex only, once per store if the session is not already available
+docker compose --profile semantic run --rm --no-deps semantic codex login --device-auth
+docker compose --profile semantic up -d semantic
+```
+
+Compose persists the store login in the private `codex_auth` volume.
+For a host process, use the same `STORE_CODEX_HOME` as the store login
+(default `~/.hardware-store/codex`). Set `CODEX_HOME` to that directory
+when running the login command manually. A personal CLI session in
+`~/.codex` is separate. The worker checks for ChatGPT authentication
+before claiming any jobs and runs each product in an ephemeral directory.
+
+The worker verifies both files before loading them. Each snapshot in
+`product_knowledge` contains the normalized name, categories, synonyms,
+applications with provenance and a 384-dimensional vector. Use the same E5
+revision with the `query: ` prefix at retrieval time. Reviewed facts remain in
+`products.enrichment`. Generation never approves a web candidate. Inspect
+`knowledge_jobs` for attempts, due times and error classes. After fixing a
+provider error, reset exhausted rows with
+`UPDATE knowledge_jobs SET attempts=0,error=NULL,due=now() WHERE attempts=3 AND due<=now();`
+To reconsider active SKUs after a model or prompt change, run
+`INSERT INTO knowledge_jobs(product_id) SELECT id FROM products WHERE active ON CONFLICT DO NOTHING;`
+Identical inputs skip both models.
+
+The single-store feedback service accepts a sanitized dispute or synonym
+for a specific identity and turn. Independent administrator review can add
+or retract local search vocabulary. Technical disputes remain separate.
+The chat capture and reviewer interfaces are pending.
 
 ### Manufacturer catalogs
 
@@ -123,7 +183,7 @@ per page or 25 million characters total fail without publishing partial pages.
 Keep the database and volume together when backing up or restoring.
 
 Catalog ingestion does not yet associate pages with inventory or change chat
-answers. The product analysis section still uses simulated data. The
+answers. The product analysis section reads discovery status from the API. The
 [enrichment plan](docs/enrichment-plan.md) covers matching, fallback sources
 and the 254-product pilot.
 
