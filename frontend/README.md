@@ -3,16 +3,18 @@
 From the repository root, run `npm --prefix frontend ci`, then
 `npm --prefix frontend run dev`. Open the URL shown by Vite.
 
-From **“Estoque”**, browse the sample catalog by name, code, or availability.
+With the live inventory integration, sign in to **“Estoque”** as an administrator to browse the database by name,
+code, GTIN, synonym or availability. Select a product to inspect documented
+uses, evidence links and unconfirmed suggestions.
 Follow the [project setup](../README.md#preview-in-the-browser) to apply the
 migrations, create an administrator, and start the local API. Open **“Importar
 planilha”** in Vite and choose an `.xls` export. Review the preview and select
 **“Aplicar estoque”** only after confirming that the export is complete.
-Open **“Enriquecimento”** and sign in as an administrator to inspect product status, evidence, and failures. Vite proxies both admin features to `127.0.0.1:8000`.
+Open **“Enriquecimento”** and sign in as an administrator to inspect product status, evidence, and failures. Vite proxies admin requests to `127.0.0.1:8000` by default. Set `STORE_API_PORT` to override the backend port.
 
 Open **“Chat”** and try **Vocês têm trena de 5 m?** to see a product card with
 price and availability. Answers are based on simple keyword matching against
-the same sample inventory. Conversation history is kept in memory until the
+a separate sample inventory. Conversation history is kept in memory until the
 page is reloaded.
 
 To verify the frontend, run `npm --prefix frontend run check` and

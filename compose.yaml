@@ -70,6 +70,28 @@ services:
       PGUSER: hardware_store
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
+  semantic:
+    profiles: [semantic]
+    build:
+      context: .
+      target: semantic
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ${E5_DIR:-./.worktools/e5}:/models:ro
+      - codex_auth:/var/lib/hardware-store/codex
+    environment:
+      E5_DIR: /models
+      ENRICHMENT_PROVIDER: ${ENRICHMENT_PROVIDER:-codex}
+      ENRICHMENT_CHAT_URL: ${ENRICHMENT_CHAT_URL:-}
+      ENRICHMENT_CHAT_MODEL: ${ENRICHMENT_CHAT_MODEL:-}
+      ENRICHMENT_CHAT_KEY: ${ENRICHMENT_CHAT_KEY:-}
+      PGHOST: db
+      PGDATABASE: hardware_store
+      PGUSER: hardware_store
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
   frontend:
     profiles: [tools]
     build:
@@ -77,6 +99,7 @@ services:
       target: frontend
 
 volumes:
+  codex_auth:
   postgres_data:
   inventory_uploads:
   catalog_uploads:

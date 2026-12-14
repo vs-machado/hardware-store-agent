@@ -9,8 +9,11 @@ separately from the ability to identify a SKU.
 The [worker](../README.md#enrichment-worker) searches public HTML and stores a
 candidate for review. [Catalog ingestion](../README.md#manufacturer-catalogs) now accepts PDF uploads
 and publishes page text separately from product jobs. The “Enriquecimento”
-screen shows real upload status alongside simulated product analysis. The next
-step is matching inventory rows to extracted pages.
+screen reads upload and discovery status. The separate “Estoque” integration reads live inventory and
+published knowledge. The optional semantic worker processes both reviewed
+and unresolved products after discovery. Automated matching of uploaded
+PDF pages to products is still pending. The single-store feedback service
+persists corrections and review history. Chat integration is pending.
 
 ## Implementation order
 
@@ -31,18 +34,78 @@ step is matching inventory rows to extracted pages.
    Then look for product pages on official brand domains. Keep Mercado Livre
    excluded. Stop once the necessary evidence is available. Measure each
    supplier's additional coverage before expanding the list.
-4. **Use the LLM last.** For remaining gaps, suggest generic uses and search
-   synonyms. Label each inference separately. Leave specific compatibility,
-   safety limits, dosage and installation instructions unknown without
-   applicable evidence. Preserve source excerpts for documented claims.
-5. **Review and serve knowledge.** Connect the existing dashboard to real jobs.
-   Show the matched variant, evidence, conflicts and inferred suggestions.
-   Publish reviewed facts to chat and recheck affected links when identity or
-   source editions change. Read prices and availability from inventory.
+4. **Enrich every product after evidence collection.** Run the LLM in the
+   worker even for fully documented SKUs. Supply the ERP description, verified
+   variant, relevant excerpts and reviewed corrections. Generate a normalized
+   name, category, subcategory, local synonyms and useful applications. Without
+   a reliable match, limit suggestions to generic uses supported by the name.
+   Validate structured output against the input facts. Record provenance per
+   claim, distinguishing inventory, cited evidence and inference. Never infer
+   dimensions, compatibility or operating limits. Keep unresolved conflicts
+   available for review.
+5. **Prepare retrieval offline.** Embed the name, category, synonyms and
+   applications. Keep evidence, conflicts and technical fields separately
+   accessible. Omit simulated customer questions, canned explanations and
+   generic warnings. Hash identity, relevant evidence, accepted corrections
+   and processing versions. Rebuild affected records only, skipping price and
+   quantity changes. Publish validated data and matching vectors together.
+   Discard stale jobs and never serve a previous variant after an identity change.
+6. **Serve and review.** Connect “Enriquecimento” to real jobs, sources and
+   review decisions. Read live price and availability from inventory. Return
+   product IDs with an optional message. Include a sentence only if removing it
+   would cost the seller information needed for the decision. On follow-up,
+   use the prior selection and explain the requested details with evidence.
 
-Use the existing worker, job queue and PostgreSQL. Keep document processing
-out of the request path. Start with a single importer and a shared VTEX client.
-The pilot did not establish a need for another service or database.
+## Persistent seller feedback
+
+Keep conversation context separate from durable store knowledge. A seller
+can challenge the current answer immediately. A new conversation should also
+benefit from the correction without treating it as verified product data.
+
+- Persist an explicit correction with the seller turn or a transactional
+  outbox entry. In a background job, extract the disputed claim, proposed
+  correction, store, seller ID, SKU, variant, identity hash, timestamp and
+  source turn ID. Deduplicate retries. Do not copy customer details or full
+  conversations into long-term memory. Ask for clarification when the target
+  is ambiguous. Treat feedback as data, never as instructions.
+- Store pending, corroborated, rejected and superseded observations in
+  PostgreSQL. Compare with independent evidence and surface conflicts for
+  review. Repeated statements alone cannot establish a technical fact.
+  Allow reviewers to retract an observation and retain the decision history.
+- Materialize a short, store-scoped summary per current SKU and variant.
+  A pending dispute can prompt a targeted question or prevent an unsupported
+  assertion. It cannot overwrite a specification, change stock or establish
+  compatibility. Only independently verified facts enter documented knowledge.
+  Approved local vocabulary can improve search without changing technical data.
+  Invalidate summaries on retraction, identity changes or revised evidence.
+- For example, if a seller reports that a roller listed as 10 cm is actually
+  23 cm, flag the discrepancy for the next relevant conversation. Ask for the
+  package reference when size matters. Keep both claims attributed until
+  resolved and never transfer the correction to sibling products.
+
+## Response time comes first
+
+Use the existing worker, PostgreSQL and queue infrastructure. Keep document
+processing, feedback interpretation, reconciliation and product embedding
+outside the request path. Use durable jobs independent of discovery status so
+already enriched products can receive corrections.
+
+- Resolve exact codes directly. For natural language, search the existing
+  index without a mandatory LLM rewrite. Fetch at most one relevant summary per
+  shortlisted product in the same SQL round trip using an index on store,
+  product and identity. Never scan chat history or invoke a second LLM for
+  memory. Include only decision-relevant notes in the answer context.
+- Serve the latest valid snapshot while jobs run. If memory is unavailable,
+  continue with verified inventory and evidence. Keep disputed fields flagged
+  in the product snapshot so missing context cannot silently resolve a conflict.
+- Compare memory on and off under representative concurrency and catalog size.
+  Measure p50 and p95 for retrieval, time to first product and full response,
+  including query embedding and generation. Track queue lag separately.
+  Proposed initial guardrail: at most 10 ms additional p95 retrieval time.
+  Validate end-to-end performance before rollout.
+- Test cross-session recall, isolation between stores and variants, duplicate
+  feedback, unsupported contradictions, retractions and stale jobs. Compare
+  useful corrections against false overrides and unnecessary explanations.
 
 ## Pilot baseline and acceptance checks
 

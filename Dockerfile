@@ -21,6 +21,21 @@ RUN install -d -m 0700 -o nobody -g nogroup /var/lib/hardware-store/imports /var
 USER nobody
 CMD ["python", "-c", "import fastapi, psycopg, xlrd; print('Backend dependencies OK')"]
 
+FROM node:22-bookworm-slim AS codex
+RUN npm install --global @openai/codex@0.177.3 \
+    && cp /usr/local/lib/node_modules/@openai/codex/node_modules/@openai/codex-linux-*/vendor/*/bin/codex /codex
+
+FROM python-deps AS semantic
+COPY --from=codex /codex /usr/local/bin/codex
+ENV STORE_CODEX_HOME=/var/lib/hardware-store/codex CODEX_HOME=/var/lib/hardware-store/codex
+RUN install -d -m 0700 -o nobody -g nogroup /var/lib/hardware-store/codex
+RUN uv sync --locked --no-dev --group semantic --no-cache --python /usr/local/bin/python \
+    && apt-get update && apt-get install -y --no-install-recommends libgomp1 \
+    && rm -rf /var/lib/apt/lists/*
+COPY backend/ ./backend/
+USER nobody
+CMD ["python", "-m", "backend.enrichment.semantic_worker"]
+
 FROM python-deps AS worker
 ENV PLAYWRIGHT_BROWSERS_PATH=/opt/browsers HOME=/tmp/worker
 RUN uv sync --locked --no-dev --group worker --no-cache --python /usr/local/bin/python \
