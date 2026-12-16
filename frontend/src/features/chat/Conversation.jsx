@@ -1,22 +1,69 @@
 import { ArrowDown } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { adminAuthorization } from "../../shared/adminAuthorization.js";
 import { formatNumber, formatPrice } from "../../shared/format.js";
 import { Availability, ProductIcon } from "../../shared/Product.jsx";
 
-function ProductAnswer({ matches, snapshotDate }) {
-  if (!matches.length)
-    return (
-      <p>
-        Não encontrei um produto disponível no catálogo de exemplo. Você pode
-        informar o nome ou o código?
-      </p>
-    );
+const formatDate = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format;
+
+function ChatAccess({ onRetry }) {
+  const [error, setError] = useState("");
+
+  function submit(event) {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget);
+    const username = data.get("username");
+    const password = data.get("password");
+    // The API's HTTP Basic parser accepts ASCII credentials.
+    if (
+      username.includes(":") ||
+      !/^[ -~]+$/.test(username) ||
+      !/^[ -~]+$/.test(password)
+    ) {
+      setError(
+        "Use as credenciais da loja com caracteres ASCII e usuário sem dois-pontos.",
+      );
+      return;
+    }
+    onRetry(adminAuthorization(username, password));
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-3 grid max-w-sm gap-3">
+      <label htmlFor="chat-username" className="grid gap-1 text-sm">
+        Usuário
+        <Input
+          id="chat-username"
+          name="username"
+          autoComplete="username"
+          required
+        />
+      </label>
+      <label htmlFor="chat-password" className="grid gap-1 text-sm">
+        Senha
+        <Input
+          id="chat-password"
+          name="password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
+      </label>
+      {error && <p role="alert">{error}</p>}
+      <Button type="submit" variant="outline">
+        Entrar e consultar
+      </Button>
+    </form>
+  );
+}
+
+function ProductAnswer({ products, snapshotDate }) {
   return (
     <>
-      <p>Encontrei no catálogo de exemplo:</p>
       <ul className="mt-3 mb-1.5 grid gap-2">
-        {matches.map((product) => (
+        {products.map((product) => (
           <li
             key={product.code}
             className="flex items-center gap-2.5 max-sm:flex-wrap rounded-xl border border-border bg-white p-3 sm:gap-3.5 sm:p-4"
@@ -27,27 +74,75 @@ function ProductAnswer({ matches, snapshotDate }) {
                 {product.name}
               </h3>
               <p className="mt-1 text-[13px] text-muted-foreground">
-                Cód. {product.code} · {formatNumber(product.quantity)}{" "}
+                Cód. {product.code} · {formatNumber(Number(product.quantity))}{" "}
                 {product.unit}
               </p>
             </div>
             <div className="ml-auto grid max-sm:flex max-sm:w-full max-sm:items-center max-sm:justify-between shrink-0 justify-items-end gap-1 tabular-nums">
               <strong className="text-sm font-[550] sm:text-base">
-                {formatPrice(product.price)}
+                {formatPrice(Number(product.price))}
               </strong>
-              <Availability quantity={product.quantity} />
+              <Availability quantity={Number(product.quantity)} />
             </div>
           </li>
         ))}
       </ul>
-      <p className="text-[13px] text-muted-foreground">
-        Balanço de exemplo: {snapshotDate}
-      </p>
+      {snapshotDate && (
+        <p className="text-[13px] text-muted-foreground">
+          Balanço de {formatDate(new Date(snapshotDate))}
+        </p>
+      )}
     </>
   );
 }
 
-export function Conversation({ turns, snapshotDate }) {
+function ChatAnswer({ turn, onRetry }) {
+  switch (turn.status) {
+    case "pending":
+      return <p className="text-muted-foreground">Consultando o estoque…</p>;
+    case "unauthorized":
+      return (
+        <>
+          <p>
+            {turn.message ??
+              "Entre com sua conta da loja para consultar o estoque."}
+          </p>
+          {onRetry && <ChatAccess onRetry={onRetry} />}
+        </>
+      );
+    case "error":
+      return (
+        <>
+          <p role="alert">{turn.message}</p>
+          {onRetry && turn.retryable && (
+            <Button
+              className="mt-3"
+              variant="outline"
+              onClick={() => onRetry()}
+            >
+              Tentar novamente
+            </Button>
+          )}
+        </>
+      );
+    case "answered":
+      return (
+        <>
+          <p className="whitespace-pre-wrap">{turn.answer}</p>
+          {turn.action === "show" && (
+            <ProductAnswer
+              products={turn.products}
+              snapshotDate={turn.snapshot_date}
+            />
+          )}
+        </>
+      );
+    default:
+      return null;
+  }
+}
+
+export function Conversation({ turns, onRetry }) {
   const log = useRef(null);
   const [showLatest, setShowLatest] = useState(false);
   const latest = turns.at(-1);
@@ -70,15 +165,18 @@ export function Conversation({ turns, snapshotDate }) {
           setShowLatest(el.scrollHeight - el.scrollTop - el.clientHeight > 80)
         }
       >
-        {turns.map(({ id, question, matches }) => (
+        {turns.map((turn) => (
           <section
-            key={id}
+            key={turn.id}
             className="mx-auto max-w-[660px] pt-6 pb-3 wrap-anywhere last:pb-6"
           >
             <h2 className="mb-5 ml-auto w-fit max-w-[86%] rounded-[18px] rounded-br-sm bg-secondary px-4.5 py-3 text-base font-normal tracking-normal whitespace-pre-wrap text-foreground">
-              {question}
+              {turn.question}
             </h2>
-            <ProductAnswer matches={matches} snapshotDate={snapshotDate} />
+            <ChatAnswer
+              turn={turn}
+              onRetry={turn === latest ? onRetry : undefined}
+            />
           </section>
         ))}
       </div>

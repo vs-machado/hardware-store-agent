@@ -2,16 +2,19 @@ import { ArrowUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 
+import { maxQuestionLength } from "./chatApi.js";
+
 export function ChatComposer({
   inputRef,
   draft,
   onDraftChange,
   onSend,
   compact,
+  busy,
 }) {
   function submit(event) {
     event.preventDefault();
-    onSend(draft);
+    if (!busy) onSend(draft);
   }
 
   function handleKey(event) {
@@ -37,6 +40,7 @@ export function ChatComposer({
         id="chat-question"
         rows={compact ? 1 : 2}
         className={`min-w-0 flex-1 resize-none border-0 px-0 py-2.5 leading-6 shadow-none focus-visible:ring-0 md:text-base ${compact ? "max-h-[min(22dvh,160px)] min-h-11" : "max-h-40 min-h-21"}`}
+        maxLength={maxQuestionLength}
         value={draft}
         onChange={(event) => onDraftChange(event.currentTarget.value)}
         onKeyDown={handleKey}
@@ -50,7 +54,7 @@ export function ChatComposer({
         type="submit"
         className="size-11 shrink-0 rounded-full p-0"
         aria-label="Enviar"
-        disabled={!draft.trim()}
+        disabled={busy || !draft.trim()}
       >
         <ArrowUp size={22} />
       </Button>

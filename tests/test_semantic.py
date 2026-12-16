@@ -21,6 +21,7 @@ _OUTPUT = dict(
     subcategory=None,
     synonyms=["metro retrátil"],
     applications=["Medir ambientes."],
+    needs=["Saber a largura de um ambiente."],
 )
 _INPUT = {"description": "TRENA 5M", "reviewed": {"application": "Medir comprimentos."}}
 
@@ -32,6 +33,10 @@ def test_origin_is_assigned_outside_the_model():
         {"text": "Medir comprimentos.", "origin": "documented"},
         {"text": "Medir ambientes.", "origin": "inferred"},
     ]
+    assert "Saber a largura de um ambiente." in semantic.passage("TRENA 5M", payload)
+    assert "Saber a largura de um ambiente." not in semantic.passage(
+        "TRENA 5M", payload, include_needs=False
+    )
     with pytest.raises(ValidationError):
         semantic.Suggestions(**_OUTPUT, origin="documented")
     for changes in (
@@ -96,7 +101,7 @@ def test_job_lifecycle(database):
         """insert into products(internal_code,original_description,price,quantity,active) values('semi','TRENA 5M',10,2,true)"""
     )
     generate = Mock(return_value=semantic.Suggestions(**_OUTPUT))
-    encode = Mock(return_value=[0.1] * 384)
+    encode = Mock(return_value=[0.1] * 1024)
     assert not semantic.run_once("demo", generate, encode)
     db.execute(
         "update enrichment_jobs set status='failed' where product_id=(select id from products where internal_code='semi')"

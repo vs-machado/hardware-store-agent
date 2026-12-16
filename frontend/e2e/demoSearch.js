@@ -1,5 +1,5 @@
-import { products } from "../../shared/demoInventory.js";
-import { searchText } from "../../shared/format.js";
+import { products } from "../src/shared/demoInventory.js";
+import { searchText } from "../src/shared/format.js";
 
 export function findDemoProducts(question) {
   const query = searchText(question).replace(/-/g, " ");
