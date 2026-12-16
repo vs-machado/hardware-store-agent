@@ -1,11 +1,9 @@
 import { ArrowUpRight, MessagesSquare } from "lucide-react";
 import { useRef } from "react";
-import { snapshotDate } from "../../shared/demoInventory.js";
 import { ProductIcon } from "../../shared/Product.jsx";
 import { ChatComposer } from "./ChatComposer.jsx";
 import { ChatHistory } from "./ChatHistory.jsx";
 import { Conversation } from "./Conversation.jsx";
-import { findDemoProducts } from "./demoSearch.js";
 import { useChat } from "./useChat.js";
 
 const suggestions = [
@@ -15,8 +13,17 @@ const suggestions = [
 
 export function ChatPage({ historyContainer }) {
   const input = useRef(null);
-  const { threads, active, draft, setDraft, openThread, startThread, send } =
-    useChat(findDemoProducts);
+  const {
+    threads,
+    active,
+    busy,
+    draft,
+    setDraft,
+    openThread,
+    startThread,
+    send,
+    retry,
+  } = useChat();
   const hasTurns = Boolean(active?.turns.length);
 
   function handleSend(text) {
@@ -47,7 +54,7 @@ export function ChatPage({ historyContainer }) {
             <h1 className="text-[17px] font-medium tracking-tight">
               Chat de balcão
             </h1>
-            <p className="text-xs text-muted-foreground">Catálogo de exemplo</p>
+            <p className="text-xs text-muted-foreground">Estoque da loja</p>
           </header>
         ) : (
           <header className="mt-auto mb-6 px-4 text-center">
@@ -60,16 +67,15 @@ export function ChatPage({ historyContainer }) {
               O que você procura?
             </h1>
             <p className="mt-2.5 text-[15px] text-muted-foreground">
-              Consulte preços e disponibilidade no catálogo de exemplo.
+              Consulte preços e disponibilidade no estoque da loja.
             </p>
           </header>
         )}
-        {hasTurns && (
-          <Conversation turns={active.turns} snapshotDate={snapshotDate} />
-        )}
+        {hasTurns && <Conversation turns={active.turns} onRetry={retry} />}
         <ChatComposer
           inputRef={input}
           compact={hasTurns}
+          busy={busy}
           draft={draft}
           onDraftChange={setDraft}
           onSend={handleSend}

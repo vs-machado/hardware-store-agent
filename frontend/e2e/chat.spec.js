@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { findDemoProducts } from "./demoSearch.js";
 import { navigate } from "./navigation.js";
 
 async function historyList(page) {
@@ -11,6 +12,26 @@ async function historyList(page) {
 }
 
 test.beforeEach(async ({ page }) => {
+  await page.route("**/api/chat", async (route) => {
+    const { question } = route.request().postDataJSON();
+    const products = findDemoProducts(question).map(
+      ({ code, name, price, quantity, unit }) => ({
+        code,
+        name,
+        price: String(price),
+        quantity: String(quantity),
+        unit,
+      }),
+    );
+    await route.fulfill({
+      json: {
+        action: products.length ? "show" : "no_match",
+        answer: products.length ? "Encontrei no estoque." : "Não encontrei.",
+        products,
+        snapshot_date: "2026-12-08",
+      },
+    });
+  });
   await page.goto("/#chat");
 });
 
@@ -64,6 +85,7 @@ test("messages move up, the composer stays visible and earlier messages remain r
   for (let i = 1; i <= 12; i++) {
     await field.fill(`Pergunta ${i}: preço de 001235?`);
     await field.press("Enter");
+    await expect(log.getByText("Encontrei no estoque.")).toHaveCount(i + 1);
   }
   await expect(first).not.toBeInViewport();
   const last = log
@@ -95,16 +117,71 @@ test("unknown and unavailable items produce no product cards", async ({
   page,
 }) => {
   const field = page.getByLabel("Sua pergunta");
-  for (const text of [
+  const log = page.getByRole("log");
+  const questions = [
     "Tem bucha de nylon 8 mm?",
     "001412",
     "1001058",
     "Tem rejunte?",
-  ]) {
+  ];
+  for (const [index, text] of questions.entries()) {
     await field.fill(text);
     await field.press("Enter");
+    await expect(log.getByText(/Não encontrei/)).toHaveCount(index + 1);
   }
-  const log = page.getByRole("log");
-  await expect(log.getByText(/Não encontrei/)).toHaveCount(4);
   await expect(log.getByRole("listitem")).toHaveCount(0);
+});
+
+test("the chat retries the same turn and sends successful turns as history", async ({
+  page,
+}) => {
+  const requests = [];
+  await page.route("**/api/chat", async (route) => {
+    const request = route.request();
+    requests.push(request.postDataJSON());
+    if (!request.headers().authorization) {
+      await route.fulfill({
+        status: 401,
+        headers: { "WWW-Authenticate": "Basic" },
+      });
+    } else if (requests.length === 2) {
+      await route.fulfill({ status: 503 });
+    } else {
+      await route.fulfill({
+        json: {
+          action: "clarify",
+          answer: "Qual é a medida?",
+          products: [],
+          snapshot_date: null,
+        },
+      });
+    }
+  });
+
+  const field = page.getByLabel("Sua pergunta");
+  await field.fill("Tem trena?");
+  await field.press("Enter");
+  await page.getByLabel("Usuário", { exact: true }).fill("seller");
+  await page.getByLabel("Senha", { exact: true }).fill("demo");
+  await page.getByRole("button", { name: "Entrar e consultar" }).click();
+  await expect(page.getByRole("alert")).toContainText(
+    "temporariamente indisponível",
+  );
+  await page.getByRole("button", { name: "Tentar novamente" }).click();
+  const log = page.getByRole("log");
+  await expect(log.getByText("Qual é a medida?")).toBeVisible();
+  await expect(log.getByRole("heading", { name: "Tem trena?" })).toHaveCount(1);
+  await expect(log.getByRole("listitem")).toHaveCount(0);
+  await field.fill("5 m");
+  await field.press("Enter");
+  await expect(log.getByText("Qual é a medida?")).toHaveCount(2);
+  expect(requests).toEqual([
+    { question: "Tem trena?", history: [] },
+    { question: "Tem trena?", history: [] },
+    { question: "Tem trena?", history: [] },
+    {
+      question: "5 m",
+      history: [{ question: "Tem trena?", answer: "Qual é a medida?" }],
+    },
+  ]);
 });

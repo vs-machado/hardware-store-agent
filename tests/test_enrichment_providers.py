@@ -8,6 +8,7 @@ from unittest.mock import Mock
 import httpx
 import pytest
 
+from backend import codex_provider
 from backend.enrichment import providers
 
 _RESULT = json.dumps(
@@ -17,6 +18,7 @@ _RESULT = json.dumps(
         subcategory=None,
         synonyms=["trena"],
         applications=[],
+        needs=[],
     )
 )
 
@@ -49,7 +51,7 @@ def test_codex_by_default(monkeypatch, tmp_path):
         )
         Path(args[args.index("--output-last-message") + 1]).write_text(_RESULT)
 
-    monkeypatch.setattr(providers.subprocess, "run", run)
+    monkeypatch.setattr(codex_provider.subprocess, "run", run)
     with providers.provider() as (model, suggest):
         assert model == "codex:default"
         assert suggest({"description": "trena"}).normalized_name == "Metro"
@@ -60,7 +62,7 @@ def test_no_http_fallback(monkeypatch):
     monkeypatch.setenv("ENRICHMENT_CHAT_KEY", "unused")
     monkeypatch.setenv("ENRICHMENT_CHAT_MODEL", "model")
     monkeypatch.setattr(
-        providers.subprocess,
+        codex_provider.subprocess,
         "run",
         Mock(return_value=CompletedProcess([], 0, "", "Logged in using an API key")),
     )

@@ -24,9 +24,16 @@ services:
     ports:
       - "127.0.0.1:8000:8000"
     volumes:
+      - ${E5_DIR:-./.worktools/e5-large}:/models:ro
+      - codex_auth:/var/lib/hardware-store/codex
       - inventory_uploads:/var/lib/hardware-store/imports
       - catalog_uploads:/var/lib/hardware-store/catalogs
     environment:
+      E5_DIR: /models
+      CHAT_PROVIDER: ${CHAT_PROVIDER:-codex}
+      CHAT_URL: ${CHAT_URL:-}
+      CHAT_MODEL: ${CHAT_MODEL:-}
+      CHAT_KEY: ${CHAT_KEY:-}
       IMPORT_UPLOAD_DIR: /var/lib/hardware-store/imports
       PGHOST: db
       PGDATABASE: hardware_store
@@ -79,7 +86,7 @@ services:
       db:
         condition: service_healthy
     volumes:
-      - ${E5_DIR:-./.worktools/e5}:/models:ro
+      - ${E5_DIR:-./.worktools/e5-large}:/models:ro
       - codex_auth:/var/lib/hardware-store/codex
     environment:
       E5_DIR: /models

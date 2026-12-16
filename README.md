@@ -87,7 +87,7 @@ Use the address printed by Vite and sign in with the administrator credentials. 
 
 The API currently uses HTTP Basic with Argon2id password hashes. Compose publishes it on loopback for local development. Use HTTPS and production authentication protections before making it remotely accessible. Stage uploads in the `inventory_uploads` volume. Run `docker compose run --rm backend python -m backend.services.inventory` periodically to remove unconfirmed uploads after 24 hours.
 
-With the inventory browser integration installed, open “Estoque” to browse the current database, inspect sources and distinguish documented applications from suggestions. Chat still uses sample data. If port 8000 is occupied, start the backend with `docker compose run --rm -p 127.0.0.1:8100:8000 backend uvicorn backend.main:app --host 0.0.0.0` and run `STORE_API_PORT=8100 npm --prefix frontend run dev`.
+With the inventory browser integration installed, open “Estoque” to browse the current database, inspect sources and distinguish documented applications from suggestions. If port 8000 is occupied, start the backend with `docker compose run --rm -p 127.0.0.1:8100:8000 backend uvicorn backend.main:app --host 0.0.0.0` and run `STORE_API_PORT=8100 npm --prefix frontend run dev`.
 
 ## Product enrichment
 
@@ -115,10 +115,10 @@ reviewed synonyms and eligible candidate attributes. Keep keys out of Git.
 Local E5 files are required for all three providers.
 
 ```sh
-mkdir -p .worktools/e5
-base=https://huggingface.co/Xenova/multilingual-e5-small/resolve/761b726dd34fb83930e26aab4e9ac3899aa1fa78
-curl -fL "$base/tokenizer.json" -o .worktools/e5/tokenizer.json
-curl -fL "$base/onnx/model_quantized.onnx" -o .worktools/e5/model_quantized.onnx
+mkdir -p .worktools/e5-large
+base=https://huggingface.co/Xenova/multilingual-e5-large/resolve/00fc3aeb3dbb95842de2ac1961d33c6319acf57b
+curl -fL "$base/tokenizer.json" -o .worktools/e5-large/tokenizer.json
+curl -fL "$base/onnx/model_quantized.onnx" -o .worktools/e5-large/model_quantized.onnx
 docker compose --profile semantic build semantic
 # Codex only, once per store if the session is not already available
 docker compose --profile semantic run --rm --no-deps semantic codex login --device-auth
@@ -134,7 +134,7 @@ before claiming any jobs and runs each product in an ephemeral directory.
 
 The worker verifies both files before loading them. Each snapshot in
 `product_knowledge` contains the normalized name, categories, synonyms,
-applications with provenance and a 384-dimensional vector. Use the same E5
+applications with provenance, retrieval-only needs and a 1024-dimensional vector. Use the same E5
 revision with the `query: ` prefix at retrieval time. Reviewed facts remain in
 `products.enrichment`. Generation never approves a web candidate. Inspect
 `knowledge_jobs` for attempts, due times and error classes. After fixing a
@@ -143,6 +143,39 @@ provider error, reset exhausted rows with
 To reconsider active SKUs after a model or prompt change, run
 `INSERT INTO knowledge_jobs(product_id) SELECT id FROM products WHERE active ON CONFLICT DO NOTHING;`
 Identical inputs skip both models.
+
+On upgrade from E5-small, stop the previous semantic worker, apply
+`alembic upgrade head`, and start the rebuilt worker. The migration queues active
+products and keeps existing snapshots while their new vectors are generated.
+Availability and reviewed facts still come from the inventory.
+
+### Counter chat API
+
+The chat uses GPT through Codex CLI by default (`CHAT_PROVIDER=codex`), with the
+same isolated ChatGPT login used by semantic enrichment. The backend and worker
+share the `codex_auth` volume in Compose. Sign in once using the semantic
+worker command above. For local runs, the CLI uses `STORE_CODEX_HOME`, which
+defaults to `~/.hardware-store/codex`. Leave `CHAT_MODEL` empty to use the
+CLI default or set it to a model available to the store account.
+
+For an OpenAI-compatible HTTP endpoint, explicitly set `CHAT_PROVIDER=compatible`,
+`CHAT_URL` and `CHAT_MODEL`. Set `CHAT_KEY` when required. The model must support
+structured JSON output. The backend sends questions, their bounded chat
+history, and candidate descriptions with reviewed application text to this
+provider. The service uses HTTP Basic credentials for active store users. Host
+installations need `uv sync --group semantic` and `E5_DIR` pointing to the pinned
+files. Compose mounts the same files into the backend and worker.
+
+`POST /api/chat` retrieves up to 30 candidates per channel with BM25 and
+multilingual E5-large. BM25 uses positive IDF so frequent catalog terms can
+contribute a lexical match. Equal-weight RRF uses a constant of 60. The answer model
+chooses up to five suitable IDs. The backend checks current price, stock and
+identity again before sending cards. The backend can ask for missing information
+and quotes documented applications directly from the stored evidence. During a
+rebuild, vector retrieval covers indexed products and BM25 can find the remaining
+active items by description. The endpoint returns HTTP 503 if no active product
+has a current E5-large vector yet, or if either model is unavailable. The
+snapshot date is the date of the latest applied import in São Paulo time.
 
 The single-store feedback service accepts a sanitized dispute or synonym
 for a specific identity and turn. Independent administrator review can add
