@@ -1,8 +1,11 @@
 """Exercise inventory confirmation against a disposable PostgreSQL database."""
 
+from datetime import datetime
+from decimal import Decimal
 from io import BytesIO
 from os import getenv
 from unittest.mock import AsyncMock
+from zoneinfo import ZoneInfo
 
 import pytest
 import xlwt
@@ -48,6 +51,7 @@ def database(monkeypatch, tmp_path):
             )
             monkeypatch.setattr(inventory, "SessionFactory", factory)
             monkeypatch.setattr(auth, "SessionFactory", factory)
+            monkeypatch.setattr(db, "SessionFactory", factory)
             monkeypatch.setenv("IMPORT_UPLOAD_DIR", str(tmp_path))
             password_hash = PasswordHasher().hash(_PASSWORD)
             with factory.begin() as session:
@@ -120,11 +124,17 @@ def _preview(client):
 def test_snapshot_requires_admin_and_confirmation_then_applies_once(database):
     factory, uploads = database
     with TestClient(app) as client:
+        catalog_url = "/admin/inventory"
+        assert client.get(catalog_url).status_code == 401
+        assert client.get(catalog_url, auth=("test-user", _PASSWORD)).status_code == 403
         assert client.post(_PREVIEW_URL).status_code == 401
         assert (
             client.post(_PREVIEW_URL, auth=("test-user", _PASSWORD)).status_code == 403
         )
         run_id = _preview(client)
+        before = client.get(catalog_url, auth=_ADMIN).json()
+        assert before["snapshot_date"] is None
+        assert [item["code"] for item in before["items"]] == ["001", "002", "003"]
         status_url = f"/admin/imports/{run_id}"
         apply_url = f"{status_url}/apply"
         assert (
@@ -142,6 +152,27 @@ def test_snapshot_requires_admin_and_confirmation_then_applies_once(database):
             client.post(apply_url, json={"confirmed": True}, auth=_ADMIN).json()
             == first.json()
         )
+        catalog = client.get(catalog_url, auth=_ADMIN)
+        assert catalog.status_code == 200
+        assert catalog.headers["Cache-Control"] == "no-store"
+        payload = catalog.json()
+        finished_at = datetime.fromisoformat(
+            first.json()["finished_at"].replace("Z", "+00:00")
+        )
+        assert (
+            payload["snapshot_date"]
+            == finished_at.astimezone(ZoneInfo("America/Sao_Paulo")).date().isoformat()
+        )
+        assert [item["code"] for item in payload["items"]] == [
+            "001",
+            "002",
+            "003",
+            "004",
+        ]
+        assert {
+            item["code"]: Decimal(item["quantity"]) for item in payload["items"]
+        } == {"001": 0, "002": -1, "003": 0, "004": 5}
+        assert Decimal(payload["items"][-1]["price"]) == 3
     with factory() as session:
         assert {
             p.internal_code: p.active for p in session.scalars(select(Product))

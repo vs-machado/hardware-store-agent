@@ -1,4 +1,4 @@
-"""Stage and apply validated inventory exports."""
+"""Read the catalog and stage and apply validated inventory exports."""
 
 import json
 import logging
@@ -8,7 +8,7 @@ from os import environ
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 
-from sqlalchemy import select, text
+from sqlalchemy import Date, case, cast, func, select, text, true
 from sqlalchemy.orm import Session
 
 from backend.db import SessionFactory
@@ -20,10 +20,21 @@ from backend.ingestion.inventory_xls import (
 from backend.ingestion.preview import build_import_preview
 from backend.models.import_run import ImportRun
 from backend.models.product import Product
-from backend.schemas.inventory import ImportPreview, ImportRunRead, ImportStatus
+from backend.schemas.inventory import (
+    ImportPreview,
+    ImportRunRead,
+    ImportStatus,
+    InventoryCatalog,
+    InventoryProduct,
+)
 
 _PREVIEW_TTL = timedelta(hours=24)
 _logger = logging.getLogger(__name__)
+inventory_snapshot_date = select(
+    cast(
+        func.timezone("America/Sao_Paulo", func.max(ImportRun.finished_at)), Date
+    ).label("snapshot_date")
+).where(ImportRun.status == ImportStatus.APPLIED)
 
 
 class ImportNotFound(LookupError):
@@ -64,6 +75,37 @@ def _catalog_digest(products: list[Product]) -> str:
 
 def _catalog(session: Session) -> list[Product]:
     return list(session.scalars(select(Product).order_by(Product.internal_code)))
+
+
+def read_catalog(session: Session) -> InventoryCatalog:
+    """Read all products and the import date from the same database snapshot."""
+    snapshot = inventory_snapshot_date.subquery()
+    # Items missing from the latest import keep their previous ERP values.
+    # An inactive item with a last known positive quantity has no current stock.
+    quantity = case(
+        (Product.active.is_(False) & (Product.quantity > 0), 0),
+        else_=Product.quantity,
+    )
+    query = (
+        select(
+            snapshot.c.snapshot_date,
+            Product.internal_code.label("code"),
+            Product.original_description.label("name"),
+            Product.gtin,
+            Product.price,
+            quantity.label("quantity"),
+            Product.unit,
+        )
+        .select_from(snapshot.outerjoin(Product, true()))
+        .order_by(Product.internal_code)
+    )
+    rows = session.execute(query).mappings().all()
+    return InventoryCatalog(
+        items=[
+            InventoryProduct.model_validate(row) for row in rows if row.code is not None
+        ],
+        snapshot_date=rows[0].snapshot_date,
+    )
 
 
 def _discard_upload(path: Path) -> None:

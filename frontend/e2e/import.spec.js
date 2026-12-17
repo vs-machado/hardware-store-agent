@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { navigate } from "./navigation.js";
 
 const workbook = {
   name: "balanço da loja.xls",
@@ -8,7 +9,7 @@ const workbook = {
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await page.getByRole("link", { name: "Importar planilha" }).click();
+  await navigate(page, "Importar");
   await page.getByLabel("Usuário").fill("demo");
   await page.getByLabel("Senha").fill("example");
   await page.getByRole("button", { name: "Continuar" }).click();

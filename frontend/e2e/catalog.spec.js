@@ -1,9 +1,21 @@
 import { expect, test } from "@playwright/test";
+import { serveInventory, signInToInventory } from "./inventoryFixture.js";
+import { navigate } from "./navigation.js";
+
+test.beforeEach(async ({ page }) => {
+  await serveInventory(page);
+});
 
 test("catalog filters, search and price ordering work together", async ({
   page,
 }) => {
   await page.goto("/");
+  await expect(
+    page.getByRole("heading", { name: "O que você procura?" }),
+  ).toBeVisible();
+  await navigate(page, "Estoque");
+  await signInToInventory(page);
+  await expect(page.getByText(/Último balanço: 08\/12\/2026/)).toBeVisible();
   const rows = page.getByRole("rowheader");
   await page.getByRole("tab", { name: /^Disponíveis/ }).click();
   await expect(rows).toHaveCount(4);
@@ -20,6 +32,9 @@ test("catalog filters, search and price ordering work together", async ({
   await page.getByRole("searchbox").fill("trena");
   await page.getByRole("button", { name: "Limpar filtros" }).click();
   await expect(rows).toHaveCount(6);
+  await page.getByRole("searchbox").fill("7891000100103");
+  await expect(rows).toHaveCount(1);
+  await expect(rows).toContainText("Trena");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,
@@ -31,7 +46,8 @@ test("column visibility follows the layout and preserves filtered rows", async (
   page,
   isMobile,
 }) => {
-  await page.goto("/");
+  await page.goto("/#estoque");
+  await signInToInventory(page);
   await page.getByRole("tab", { name: /^Disponíveis/ }).click();
   if (isMobile) {
     await expect(page.getByRole("button", { name: "Colunas" })).toBeHidden();

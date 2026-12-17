@@ -1,11 +1,10 @@
-# Inventory and Chat Prototype
+# Inventory and Chat
 
 From the repository root, run `npm --prefix frontend ci`, then
 `npm --prefix frontend run dev`. Open the URL shown by Vite.
 
-With the live inventory integration, sign in to **“Estoque”** as an administrator to browse the database by name,
-code, GTIN, synonym or availability. Select a product to inspect documented
-uses, evidence links and unconfirmed suggestions.
+Sign in to “Estoque” as an administrator to browse the inventory by name,
+code, GTIN or availability.
 Follow the [project setup](../README.md#preview-in-the-browser) to apply the
 migrations, create an administrator, and start the local API. Open **“Importar
 planilha”** in Vite and choose an `.xls` export. Review the preview and select
@@ -14,7 +13,7 @@ Open **“Enriquecimento”** and sign in as an administrator to inspect product
 status, evidence, and failures. Vite proxies chat and admin requests to
 `127.0.0.1:8000` by default. Set `STORE_API_PORT` to override the backend port.
 
-Open **“Chat”**, ask about a product in the imported inventory, and sign in with
+The app opens at “Chat”. Ask about a product in the imported inventory and sign in with
 a seller or administrator account when prompted. The chat shows available
 products with their prices and the date of the latest applied inventory import
 when available. Credentials and conversation history are kept in memory until the page is
@@ -40,8 +39,8 @@ access for a feature together in its directory under `src/features/`:
 
 The app imports each slice through its page. A slice can import its own files
 and `src/shared/`, but should not reach into another slice. Move code into
-`shared/` only when multiple slices need it, as with product visuals, sample
-inventory, and formatting helpers.
+`shared/` only when multiple slices need it, as with product visuals and
+formatting helpers.
 
 ## UI components
 
@@ -62,7 +61,6 @@ From `frontend/`, run `npx playwright install chromium` once, then
 `npm run test:e2e`. To use an existing Chromium installation, set
 `CHROMIUM_PATH` to its executable instead. The suite starts its own Vite server
 on loopback port 5198 after a production build. It exercises desktop and mobile
-layouts with sample data and intercepts chat and admin requests with synthetic
-responses.
+layouts with synthetic chat and admin API responses.
 See [counter chat evaluation](../docs/chat-evaluation.md) for the first round
 of questions and expected outcomes.

@@ -87,7 +87,14 @@ Use the address printed by Vite and sign in with the administrator credentials. 
 
 The API currently uses HTTP Basic with Argon2id password hashes. Compose publishes it on loopback for local development. Use HTTPS and production authentication protections before making it remotely accessible. Stage uploads in the `inventory_uploads` volume. Run `docker compose run --rm backend python -m backend.services.inventory` periodically to remove unconfirmed uploads after 24 hours.
 
-With the inventory browser integration installed, open “Estoque” to browse the current database, inspect sources and distinguish documented applications from suggestions. If port 8000 is occupied, start the backend with `docker compose run --rm -p 127.0.0.1:8100:8000 backend uvicorn backend.main:app --host 0.0.0.0` and run `STORE_API_PORT=8100 npm --prefix frontend run dev`.
+The app opens at “Chat”. Use an active store account and follow the [chat setup](#counter-chat-api) to enable answers from the inventory. Open “Estoque” and sign in as an administrator to browse products by name, code, GTIN or availability. Open “Enriquecimento” to inspect evidence. If port 8000 is occupied, start the backend with `docker compose run --rm -p 127.0.0.1:8100:8000 backend uvicorn backend.main:app --host 0.0.0.0` and run `STORE_API_PORT=8100 npm --prefix frontend run dev`.
+
+`GET /admin/inventory` requires administrator HTTP Basic credentials and returns
+`items` in code order with `code`, `name`, `gtin`, `price`, `quantity` and `unit`.
+Price and quantity are decimal strings. An inactive product with a previously
+positive quantity has zero current stock. Quantities reported as zero or negative
+by the import are preserved. `snapshot_date` is the date of the most recent
+applied import in São Paulo, or `null` before the first import.
 
 ## Product enrichment
 

@@ -39,7 +39,7 @@ export function CatalogFilters({ filters, query, onQueryChange, table }) {
             aria-label="Buscar produto"
             className="bg-card pl-9"
             type="search"
-            placeholder="Buscar por nome ou código"
+            placeholder="Buscar por nome, código ou GTIN"
             value={query}
             onChange={(event) => onQueryChange(event.currentTarget.value)}
           />

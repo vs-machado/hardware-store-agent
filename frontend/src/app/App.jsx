@@ -15,9 +15,9 @@ const titles = {
 
 function currentView() {
   if (window.location.hash === "#enriquecimento") return "enrichment";
-  if (window.location.hash === "#chat") return "chat";
+  if (window.location.hash === "#estoque") return "catalog";
   if (window.location.hash === "#importar") return "import";
-  return "catalog";
+  return "chat";
 }
 
 function subscribe(onChange) {
