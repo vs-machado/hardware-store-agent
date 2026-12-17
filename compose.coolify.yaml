@@ -47,10 +47,10 @@ services:
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
 
   searxng:
-    image: searxng/searxng@sha256:67af0a37a3c4e391971a4926940070a1716b28100922ca4275e759d650391c9e
+    build:
+      context: .
+      dockerfile: deploy/searxng.Dockerfile
     restart: unless-stopped
-    volumes:
-      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
     entrypoint:
       - /bin/sh
       - -ec
@@ -88,7 +88,15 @@ services:
       context: .
       target: rag
     restart: unless-stopped
-    command: ["python", "-m", "backend.enrichment.semantic_worker"]
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        if [ "$$ENRICHMENT_PROVIDER" = codex ]; then
+          echo "Waiting for the store Codex login"
+          until codex login status >/dev/null 2>&1; do sleep 30; done
+        fi
+        exec python -m backend.enrichment.semantic_worker
     depends_on:
       backend:
         condition: service_healthy
@@ -96,6 +104,7 @@ services:
       - codex_auth:/var/lib/hardware-store/codex
     environment:
       E5_DIR: /models
+      CODEX_HOME: /var/lib/hardware-store/codex
       ENRICHMENT_PROVIDER: ${ENRICHMENT_PROVIDER:-codex}
       ENRICHMENT_CHAT_URL: ${ENRICHMENT_CHAT_URL:-}
       ENRICHMENT_CHAT_MODEL: ${ENRICHMENT_CHAT_MODEL:-}
