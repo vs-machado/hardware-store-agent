@@ -14,9 +14,9 @@ blue (#106773) identifies actions, progress and the brand. Use deep blue-gray
 for the sidebar. Use thin dividers, restrained shadows and a 10 px panel radius.
 
 Group “Estoque”, “Enriquecimento” and “Importar” under “Administração”.
-Place “Chat” under “Atendimento”. Use a collapsible sidebar at 768 px and
-above. On smaller screens, “Alternar menu” opens a sheet. Keep the current
-page and “Demonstração” visible in the header.
+Open the app at “Chat” and place it under “Atendimento”. Use a collapsible
+sidebar at 768 px and above. On smaller screens, “Alternar menu” opens a sheet.
+Keep the current page visible in the header.
 
 Use one filled primary action per step. Provide visible keyboard focus and
 44 px touch targets for primary controls. Use Brazilian Portuguese for UI

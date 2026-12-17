@@ -1,3 +1,5 @@
+import { expect } from "@playwright/test";
+
 export const products = [
   {
     code: "001024",
@@ -49,7 +51,31 @@ export const products = [
   },
 ];
 
-export const snapshotDate = new Intl.DateTimeFormat("pt-BR", {
-  dateStyle: "short",
-  timeZone: "UTC",
-}).format(new Date("2026-12-08T00:00:00Z"));
+export const snapshotDate = "2026-12-08";
+
+export function serveInventory(page) {
+  return page.route("**/admin/inventory", async (route) => {
+    expect(route.request().headers().authorization).toBe(
+      "Basic YWRtaW46dGVzdA==",
+    );
+    await route.fulfill({
+      json: {
+        snapshot_date: snapshotDate,
+        items: products.map(({ code, name, price, quantity, unit }) => ({
+          code,
+          name,
+          price: String(price),
+          quantity: String(quantity),
+          unit,
+          gtin: code === "001058" ? "7891000100103" : null,
+        })),
+      },
+    });
+  });
+}
+
+export async function signInToInventory(page) {
+  await page.getByLabel("Usuário").fill("admin");
+  await page.getByLabel("Senha").fill("test");
+  await page.getByRole("button", { name: "Continuar" }).click();
+}

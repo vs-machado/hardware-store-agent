@@ -23,6 +23,7 @@ from backend.codex_provider import chatgpt_environment, generate_json
 from backend.db import SessionFactory
 from backend.enrichment.semantic import passage
 from backend.schemas.chat import ChatProduct, ChatRequest, ChatResponse
+from backend.services.inventory import inventory_snapshot_date
 
 _TOP_K = 5
 _CHANNEL_K = 30
@@ -55,10 +56,6 @@ _SEARCH = text(
 _REFRESH = text(_AVAILABLE + " AND p.id IN :ids").bindparams(
     bindparam("ids", expanding=True)
 )
-_SNAPSHOT_DATE = text("""
-    SELECT (max(finished_at) AT TIME ZONE 'America/Sao_Paulo')::date
-    FROM import_runs WHERE status='applied'
-""")
 
 
 class ChatUnavailable(Exception):
@@ -220,7 +217,7 @@ def _decide(request: ChatRequest, rows: list[dict]) -> Decision:
 def _respond(
     session: Session, candidates: list[dict], decision: Decision
 ) -> ChatResponse:
-    date = session.scalar(_SNAPSHOT_DATE)
+    date = session.scalar(inventory_snapshot_date)
     if decision.action == "clarify":
         return ChatResponse(
             action="clarify",

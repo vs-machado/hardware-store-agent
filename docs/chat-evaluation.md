@@ -1,7 +1,7 @@
 # Counter chat evaluation: first round
 
-Use the [six synthetic products](../frontend/src/shared/demoInventory.js) from the
-08/12/2026 demo snapshot. These are candidate expectations for store review.
+Import the [six synthetic products](../frontend/e2e/inventoryFixture.js) into a
+disposable inventory. These are candidate expectations for store review.
 Use a fresh conversation per row. Send each quoted turn in order. Run the
 development set first and keep the held-out set separate when tuning retrieval.
 
@@ -39,6 +39,6 @@ a match. No code in the expectation means no recommendation is warranted.
 | H05 | “Quanto custa a lixa para madeira?” → “E quantas sobraram?” | Show 001235; give 34 units as of the snapshot on follow-up. |
 | H06 | “Quero fixar uma prateleira, o que compro?” | Ask about the wall material and load. Never suggest the unavailable plug. |
 
-The prototype uses keyword and code matching. Browser tests cover basic lookup,
-availability and interaction. The remaining cases require answer review; they
-are not evidence of model quality or a store-approved benchmark.
+Browser tests use synthetic API responses to cover basic lookup, availability
+and interaction. Run these cases with the configured counter chat backend to
+review retrieval and answer quality.

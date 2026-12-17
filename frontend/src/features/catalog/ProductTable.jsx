@@ -28,8 +28,8 @@ const columns = [
       a.original.name.localeCompare(b.original.name, "pt-BR"),
     cell: ({ row }) => (
       <div className="flex items-center gap-3">
-        <ProductIcon code={row.original.code} />
-        <span>
+        <ProductIcon />
+        <span className="min-w-0 wrap-anywhere">
           {row.original.name}
           <small className="block text-xs font-normal text-muted-foreground md:hidden">
             {row.original.code}
@@ -44,13 +44,15 @@ const columns = [
     meta: { className: "hidden md:table-cell text-muted-foreground" },
   },
   {
-    accessorKey: "price",
+    id: "price",
+    accessorFn: (product) => Number(product.price),
     header: "Preço",
     meta: { className: "text-right font-medium" },
     cell: ({ getValue }) => formatPrice(getValue()),
   },
   {
-    accessorKey: "quantity",
+    id: "quantity",
+    accessorFn: (product) => Number(product.quantity),
     header: "Estoque",
     meta: {
       className:

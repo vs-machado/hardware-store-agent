@@ -2,12 +2,10 @@ import {
   Bolt,
   ChevronRight,
   FileUp,
-  FlaskConical,
   MessageSquareText,
   Package,
   ScanSearch,
 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -24,6 +22,12 @@ import {
 
 const sections = [
   {
+    label: "Atendimento",
+    items: [
+      { id: "chat", href: "#chat", label: "Chat", icon: MessageSquareText },
+    ],
+  },
+  {
     label: "Administração",
     items: [
       { id: "catalog", href: "#estoque", label: "Estoque", icon: Package },
@@ -34,12 +38,6 @@ const sections = [
         icon: ScanSearch,
       },
       { id: "import", href: "#importar", label: "Importar", icon: FileUp },
-    ],
-  },
-  {
-    label: "Atendimento",
-    items: [
-      { id: "chat", href: "#chat", label: "Chat", icon: MessageSquareText },
     ],
   },
 ];
@@ -115,13 +113,6 @@ export function AppHeader({ view }) {
         <ChevronRight size={14} />
       </span>
       <span className="truncate font-medium">{current.label}</span>
-      <Badge
-        variant="outline"
-        className="ml-auto gap-1.5 text-muted-foreground"
-      >
-        <FlaskConical />
-        Demonstração
-      </Badge>
     </header>
   );
 }

@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { findDemoProducts } from "./demoSearch.js";
+import { snapshotDate } from "./inventoryFixture.js";
 import { navigate } from "./navigation.js";
 
 async function historyList(page) {
@@ -28,11 +29,11 @@ test.beforeEach(async ({ page }) => {
         action: products.length ? "show" : "no_match",
         answer: products.length ? "Encontrei no estoque." : "Não encontrei.",
         products,
-        snapshot_date: "2026-12-08",
+        snapshot_date: snapshotDate,
       },
     });
   });
-  await page.goto("/#chat");
+  await page.goto("/");
 });
 
 test("new chats appear immediately and keep separate histories", async ({

@@ -22,7 +22,9 @@ export function useCatalog(products) {
   const results = useMemo(
     () =>
       products.filter((product) =>
-        searchText(`${product.code} ${product.name}`).includes(search),
+        searchText(
+          `${product.code} ${product.name} ${product.gtin ?? ""}`,
+        ).includes(search),
       ),
     [products, search],
   );

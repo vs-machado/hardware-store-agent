@@ -1,4 +1,9 @@
 import { expect, test } from "@playwright/test";
+import {
+  products,
+  serveInventory,
+  signInToInventory,
+} from "./inventoryFixture.js";
 import { navigate } from "./navigation.js";
 
 const endpoint = "**/admin/enrichment";
@@ -115,6 +120,7 @@ test("evidence controls fit the table without horizontal scrolling", async ({
 test("product status badges stay aligned and fit their labels", async ({
   page,
 }) => {
+  await serveInventory(page);
   const sizes = [];
   for (const hash of ["estoque", "enriquecimento"]) {
     await page.goto(`/#${hash}`);
@@ -122,9 +128,10 @@ test("product status badges stay aligned and fit their labels", async ({
       hash === "estoque" ? "Catálogo de estoque" : "Enriquecimento de produtos",
     );
     if (hash === "enriquecimento") await signIn(page);
+    else await signInToInventory(page);
     const badges = page.locator('tbody [data-slot="badge"]');
     await expect(badges).toHaveCount(
-      hash === "estoque" ? 6 : response.items.length,
+      hash === "estoque" ? products.length : response.items.length,
     );
     sizes.push(
       ...(await badges.evaluateAll((elements) =>

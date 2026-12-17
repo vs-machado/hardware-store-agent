@@ -13,6 +13,7 @@ export default defineConfig({
       "/api/chat": api,
       "/admin/catalogs": api,
       "/admin/imports": api,
+      "/admin/inventory": api,
       "/admin/enrichment": api,
     },
   },

@@ -3,10 +3,12 @@ import { useLayoutEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { adminAuthorization } from "../../shared/adminAuthorization.js";
-import { formatNumber, formatPrice } from "../../shared/format.js";
+import {
+  formatNumber,
+  formatPrice,
+  formatSnapshotDate,
+} from "../../shared/format.js";
 import { Availability, ProductIcon } from "../../shared/Product.jsx";
-
-const formatDate = new Intl.DateTimeFormat("pt-BR", { timeZone: "UTC" }).format;
 
 function ChatAccess({ onRetry }) {
   const [error, setError] = useState("");
@@ -68,7 +70,7 @@ function ProductAnswer({ products, snapshotDate }) {
             key={product.code}
             className="flex items-center gap-2.5 max-sm:flex-wrap rounded-xl border border-border bg-white p-3 sm:gap-3.5 sm:p-4"
           >
-            <ProductIcon code={product.code} />
+            <ProductIcon />
             <div>
               <h3 className="text-sm font-[550] sm:text-[15px]">
                 {product.name}
@@ -89,7 +91,7 @@ function ProductAnswer({ products, snapshotDate }) {
       </ul>
       {snapshotDate && (
         <p className="text-[13px] text-muted-foreground">
-          Balanço de {formatDate(new Date(snapshotDate))}
+          Balanço de {formatSnapshotDate(snapshotDate)}
         </p>
       )}
     </>

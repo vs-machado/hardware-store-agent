@@ -1,5 +1,7 @@
-"""Define the public contracts for inventory import previews and status."""
+"""Define the public contracts for inventory reads and imports."""
 
+from datetime import date
+from decimal import Decimal
 from enum import Enum
 from typing import Annotated
 
@@ -13,6 +15,24 @@ from pydantic import (
 )
 
 _Count = Annotated[int, Field(strict=True, ge=0)]
+
+
+class InventoryProduct(BaseModel):
+    """Expose the ERP product and its stock in the current snapshot."""
+
+    code: str
+    name: str
+    gtin: str | None
+    price: Decimal
+    quantity: Decimal
+    unit: str | None
+
+
+class InventoryCatalog(BaseModel):
+    """Return the catalog and the latest applied import date, if any."""
+
+    items: list[InventoryProduct]
+    snapshot_date: date | None
 
 
 class ImportStatus(str, Enum):

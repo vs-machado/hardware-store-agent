@@ -7,8 +7,8 @@ import { Conversation } from "./Conversation.jsx";
 import { useChat } from "./useChat.js";
 
 const suggestions = [
-  { question: "Vocês têm trena de 5 m?", code: "001058" },
-  { question: "Quanto custa a fita veda rosca?", code: "001024" },
+  "Vocês têm trena de 5 m?",
+  "Quanto custa a fita veda rosca?",
 ];
 
 export function ChatPage({ historyContainer }) {
@@ -82,14 +82,14 @@ export function ChatPage({ historyContainer }) {
         />
         {!hasTurns && (
           <div className="mx-auto mt-5 mb-auto grid w-[min(660px,100%-32px)] gap-2 md:grid-cols-2 md:gap-3">
-            {suggestions.map(({ question, code }) => (
+            {suggestions.map((question) => (
               <button
                 className="flex items-center gap-2.5 rounded-xl border border-border bg-card text-sm px-3 py-2 text-left hover:bg-muted md:py-3"
-                key={code}
+                key={question}
                 type="button"
                 onClick={() => handleSend(question)}
               >
-                <ProductIcon code={code} />
+                <ProductIcon />
                 <span>{question}</span>
                 <ArrowUpRight
                   className="ml-auto text-muted-foreground"

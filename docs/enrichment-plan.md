@@ -9,11 +9,12 @@ separately from the ability to identify a SKU.
 The [worker](../README.md#enrichment-worker) searches public HTML and stores a
 candidate for review. [Catalog ingestion](../README.md#manufacturer-catalogs) now accepts PDF uploads
 and publishes page text separately from product jobs. The “Enriquecimento”
-screen reads upload and discovery status. The separate “Estoque” integration reads live inventory and
-published knowledge. The optional semantic worker processes both reviewed
+screen reads upload and discovery status. “Estoque” reads current inventory
+from the API. “Chat” retrieves available inventory and uses reviewed product
+knowledge when available. The optional semantic worker processes both reviewed
 and unresolved products after discovery. Automated matching of uploaded
 PDF pages to products is still pending. The single-store feedback service
-persists corrections and review history. Chat integration is pending.
+persists corrections and review history. The chat feedback interface is pending.
 
 ## Implementation order
 
