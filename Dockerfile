@@ -50,6 +50,19 @@ RUN uv sync --locked --no-dev --group worker --no-cache --python /usr/local/bin/
 COPY backend/ ./backend/
 USER nobody
 
+FROM curlimages/curl:8.12.1 AS e5
+ARG E5_URL=https://huggingface.co/Xenova/multilingual-e5-large/resolve/00fc3aeb3dbb95842de2ac1961d33c6319acf57b
+WORKDIR /tmp
+RUN curl -fsSL --retry 3 "$E5_URL/tokenizer.json" -o tokenizer.json \
+    && curl -fsSL --retry 3 "$E5_URL/onnx/model_quantized.onnx" -o model_quantized.onnx \
+    && echo "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626  tokenizer.json" | sha256sum -c - \
+    && echo "0a8d65db9a36f810ba5da15249f13145fcdc7890e6656f1fd38cd8b7c4db1fca  model_quantized.onnx" | sha256sum -c -
+
+FROM backend AS rag
+COPY --from=e5 /tmp/tokenizer.json /tmp/model_quantized.onnx /models/
+ENV E5_DIR=/models
+CMD ["sh", "-ec", "alembic upgrade head && exec uvicorn backend.main:app --host 0.0.0.0"]
+
 FROM node:22-alpine AS frontend
 WORKDIR /app/frontend
 COPY frontend/package.json frontend/package-lock.json ./

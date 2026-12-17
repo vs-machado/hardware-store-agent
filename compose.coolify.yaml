@@ -1,0 +1,122 @@
+services:
+  db:
+    restart: unless-stopped
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: hardware_store
+      POSTGRES_USER: hardware_store
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 10s
+
+  backend:
+    build:
+      context: .
+      target: rag
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/openapi.json')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    volumes:
+      - codex_auth:/var/lib/hardware-store/codex
+      - inventory_uploads:/var/lib/hardware-store/imports
+      - catalog_uploads:/var/lib/hardware-store/catalogs
+    environment:
+      E5_DIR: /models
+      CHAT_PROVIDER: ${CHAT_PROVIDER:-codex}
+      CHAT_URL: ${CHAT_URL:-}
+      CHAT_MODEL: ${CHAT_MODEL:-}
+      CHAT_KEY: ${CHAT_KEY:-}
+      IMPORT_UPLOAD_DIR: /var/lib/hardware-store/imports
+      PGHOST: db
+      PGDATABASE: hardware_store
+      PGUSER: hardware_store
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+  searxng:
+    image: searxng/searxng@sha256:67af0a37a3c4e391971a4926940070a1716b28100922ca4275e759d650391c9e
+    restart: unless-stopped
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        export SEARXNG_SECRET="$$(cat /proc/sys/kernel/random/uuid)"
+        exec /usr/local/searxng/entrypoint.sh
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:8080/healthz]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+
+  worker:
+    build:
+      context: .
+      target: worker
+    command: ["python", "-m", "backend.enrichment.worker"]
+    volumes:
+      - catalog_uploads:/var/lib/hardware-store/catalogs:ro
+    restart: unless-stopped
+    depends_on:
+      searxng:
+        condition: service_healthy
+      backend:
+        condition: service_healthy
+    environment:
+      SEARXNG_URL: http://searxng:8080
+      PGHOST: db
+      PGDATABASE: hardware_store
+      PGUSER: hardware_store
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+  semantic:
+    build:
+      context: .
+      target: rag
+    restart: unless-stopped
+    command: ["python", "-m", "backend.enrichment.semantic_worker"]
+    depends_on:
+      backend:
+        condition: service_healthy
+    volumes:
+      - codex_auth:/var/lib/hardware-store/codex
+    environment:
+      E5_DIR: /models
+      ENRICHMENT_PROVIDER: ${ENRICHMENT_PROVIDER:-codex}
+      ENRICHMENT_CHAT_URL: ${ENRICHMENT_CHAT_URL:-}
+      ENRICHMENT_CHAT_MODEL: ${ENRICHMENT_CHAT_MODEL:-}
+      ENRICHMENT_CHAT_KEY: ${ENRICHMENT_CHAT_KEY:-}
+      PGHOST: db
+      PGDATABASE: hardware_store
+      PGUSER: hardware_store
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+
+  frontend:
+    build:
+      context: .
+      dockerfile: deploy/web.Dockerfile
+    restart: unless-stopped
+    expose: ["80"]
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  codex_auth:
+  postgres_data:
+  inventory_uploads:
+  catalog_uploads:

@@ -31,3 +31,10 @@ migrations/versions/**
 frontend/**
 !frontend/package.json
 !frontend/package-lock.json
+!frontend/index.html
+!frontend/vite.config.js
+!frontend/public/
+!frontend/public/**
+!frontend/src/
+!frontend/src/**
+!deploy/nginx.conf
