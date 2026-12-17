@@ -38,3 +38,4 @@ frontend/**
 !frontend/src/
 !frontend/src/**
 !deploy/nginx.conf
+!searxng/settings.yml

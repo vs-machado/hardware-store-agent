@@ -1,0 +1,2 @@
+FROM searxng/searxng@sha256:67af0a37a3c4e391971a4926940070a1716b28100922ca4275e759d650391c9e
+COPY searxng/settings.yml /etc/searxng/settings.yml
