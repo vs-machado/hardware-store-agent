@@ -1,4 +1,4 @@
-# ÉFácil Ferragista
+# Hardware Store Agent
 
 ## Local Docker setup
 
